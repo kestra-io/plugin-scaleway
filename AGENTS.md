@@ -3,13 +3,14 @@
 ## What
 
 - Provides plugin components under `io.kestra.plugin.scaleway`.
-- Includes classes such as `Example`, `Trigger`.
+- Root package holds shared connection/HTTP plumbing: `AbstractScalewayConnection` (base class for every task, holds `secretKey`, `region`, `projectId`) and `ScalewayHttp` (static HTTP + auth + error-parsing helper shared by tasks and the trigger, since a trigger cannot extend a Task base class).
+- `io.kestra.plugin.scaleway.kubernetes` provides tasks and a trigger for Scaleway Kubernetes Kapsule: `Create`, `Get`, `List`, `Delete`, `CreatePool`, `ResizePool`, `DeletePool`, `GetKubeconfig`, and `Trigger`.
 
 ## Why
 
-- What user problem does this solve? Teams need a concrete starting point for building and validating new Kestra plugins without recreating the same project scaffolding from scratch.
-- Why would a team adopt this plugin in a workflow? It gives plugin authors a ready-made reference repo they can adapt alongside their own build, test, and publishing workflow.
-- What operational/business outcome does it enable? It shortens plugin delivery time, reduces setup mistakes, and makes internal or partner plugin development more repeatable.
+- What user problem does this solve? Teams running workloads on Scaleway need to provision, inspect, and tear down Kubernetes Kapsule clusters as part of a Kestra workflow, instead of scripting the Scaleway API by hand.
+- Why would a team adopt this plugin in a workflow? It lets a flow create a cluster, wait for it to become ready via the trigger, download its kubeconfig, and hand off to `io.kestra.plugin.kubernetes` tasks, all declaratively.
+- What operational/business outcome does it enable? Automates cluster lifecycle management (creation, scaling, teardown) and removes manual `scw` CLI or console steps from infrastructure workflows.
 
 ## How
 
@@ -17,22 +18,29 @@
 
 Single-module plugin. Source packages under `io.kestra.plugin`:
 
-- `scaleway`
-
-Infrastructure dependencies (Docker Compose services):
-
-- `app`
+- `scaleway` (connection base class, shared HTTP helper)
+- `scaleway.kubernetes` (Kapsule tasks and trigger)
 
 ### Key Plugin Classes
 
-- `io.kestra.plugin.scaleway.Example`
+- `io.kestra.plugin.scaleway.AbstractScalewayConnection`
+- `io.kestra.plugin.scaleway.ScalewayHttp`
+- `io.kestra.plugin.scaleway.kubernetes.AbstractKapsule`
+- `io.kestra.plugin.scaleway.kubernetes.Cluster` / `Pool` (shared response models)
+- `io.kestra.plugin.scaleway.kubernetes.Create` / `Get` / `List` / `Delete`
+- `io.kestra.plugin.scaleway.kubernetes.CreatePool` / `ResizePool` / `DeletePool`
+- `io.kestra.plugin.scaleway.kubernetes.GetKubeconfig`
+- `io.kestra.plugin.scaleway.kubernetes.Trigger`
 
 ### Project Structure
 
 ```
 plugin-scaleway/
 ├── src/main/java/io/kestra/plugin/scaleway/
-├── src/test/java/io/kestra/plugin/scaleway/
+│   ├── AbstractScalewayConnection.java
+│   ├── ScalewayHttp.java
+│   └── kubernetes/
+├── src/test/java/io/kestra/plugin/scaleway/kubernetes/
 ├── build.gradle
 └── README.md
 ```

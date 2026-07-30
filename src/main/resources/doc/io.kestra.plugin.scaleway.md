@@ -1,16 +1,38 @@
-This is the Kestra plugin template. Use it as a starting point for building a new plugin.
+# How to use the Scaleway plugin
 
-## What this template ships
+Manages [Scaleway](https://www.scaleway.com/) cloud resources from Kestra workflows, starting with Kubernetes Kapsule clusters.
 
-- `Example` is a sample `RunnableTask` that reverses an input string.
-- `Trigger` is a sample polling trigger that fires an execution at random.
+## Authentication
 
-## How to build your plugin
+Every task and the trigger authenticate with a Scaleway IAM API secret key, sent as the `X-Auth-Token` header on every request:
 
-1. Rename the package `io.kestra.plugin.scaleway` to your own, for example `io.kestra.plugin.myservice`.
-2. Update `group`, `name`, `title`, and `description` in `src/main/resources/metadata/index.yaml`.
-3. Replace `src/main/resources/icons/plugin-icon.svg` with your service's icon.
-4. Replace the `Example` and `Trigger` classes with your real tasks and triggers.
-5. Replace this how-to with documentation for your plugin.
+- `secretKey` (required): an IAM API secret key. Store it as a [secret](https://kestra.io/docs/concepts/secret) and reference it with `{{ secret('SCW_SECRET_KEY') }}`, never inline.
+- `region` (optional, defaults to `fr-par`): the Scaleway region hosting the resources, one of `fr-par`, `nl-ams`, or `pl-waw`.
+- `projectId` (optional): the Scaleway project ID owning the resources, required when the API key is not already scoped to a single project.
 
-Run `./gradlew lintPluginDocs` before pushing to validate the plugin documentation.
+Set `secretKey` and `region` once with [plugin defaults](https://kestra.io/docs/workflow-components/plugin-defaults) to avoid repeating them on every task.
+
+## Tasks
+
+### Kubernetes Kapsule (`io.kestra.plugin.scaleway.kubernetes`)
+
+Tasks for managing Kapsule clusters and their node pools:
+
+- `Create`: creates a cluster with at least one node pool, returns as soon as the API accepts the request without waiting for it to become ready.
+- `Get`: reads a single cluster's current details and status.
+- `List`: lists clusters in the configured region and project; supports `fetchType` (`FETCH`, `FETCH_ONE`, `STORE`, `NONE`).
+- `Delete`: permanently deletes a cluster, optionally with `withAdditionalResources` to also remove load balancers and volumes Kapsule created.
+- `CreatePool`: adds a node pool to an existing cluster.
+- `ResizePool`: updates a pool's fixed size or autoscaler `minSize`/`maxSize` bounds.
+- `DeletePool`: permanently deletes a node pool.
+- `GetKubeconfig`: downloads and decodes a cluster's kubeconfig. Since it embeds a client certificate and key, it is stored in Kestra internal storage by default (`fetchType: STORE`); set `fetchType: NONE` to get the decoded YAML back inline instead.
+
+Node pool specs (on `Create.pools` and `CreatePool`) use the Scaleway API's own field names (`node_type`, `min_size`, `max_size`, `autoscaling`, `autohealing`), not camelCase, since they are passed through as a map.
+
+## Triggers
+
+### `io.kestra.plugin.scaleway.kubernetes.Trigger`
+
+Polls a single cluster (by `clusterId`) on an interval (`interval`, defaults to `PT30S`) and fires an execution the first time the cluster's status transitions into one of `targetStatuses` (defaults to `["ready"]`). The last observed status is persisted in the flow's namespace KV store so the trigger does not re-fire on every poll while the cluster stays in that status, only on the next transition.
+
+Outputs `status` (the matched status) and `cluster` (the full cluster details at fire time).

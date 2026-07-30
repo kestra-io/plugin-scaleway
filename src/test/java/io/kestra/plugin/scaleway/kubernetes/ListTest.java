@@ -1,0 +1,137 @@
+package io.kestra.plugin.scaleway.kubernetes;
+
+import io.kestra.core.junit.annotations.KestraTest;
+import io.kestra.core.models.property.Property;
+import io.kestra.core.models.tasks.common.FetchType;
+import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.serializers.FileSerde;
+import io.kestra.plugin.scaleway.ScalewayHttp;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.*;
+
+@KestraTest
+@Execution(ExecutionMode.SAME_THREAD)
+class ListTest {
+
+    @Inject
+    private RunContextFactory runContextFactory;
+
+    private MockScalewayServer mock;
+
+    private static final String RESPONSE = """
+        {"clusters":[{"id":"c1","name":"prod","status":"ready"},{"id":"c2","name":"staging","status":"creating"}],"total_count":2}
+        """;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        mock = new MockScalewayServer();
+        ScalewayHttp.apiBaseUrl = mock.baseUrl();
+    }
+
+    @AfterEach
+    void tearDown() {
+        mock.close();
+        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
+    }
+
+    @Test
+    void fetchReturnsAllClusters() throws Exception {
+        mock.respondWith(200, RESPONSE);
+
+        var task = List.builder()
+            .secretKey(Property.ofValue("test-secret-key"))
+            .region(Property.ofValue("fr-par"))
+            .build();
+
+        var output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getSize(), is(2));
+        assertThat(output.getClusters(), hasSize(2));
+        assertThat(output.getClusters().getFirst().getId(), is("c1"));
+        assertThat(output.getCluster(), is(nullValue()));
+        assertThat(output.getUri(), is(nullValue()));
+
+        var request = mock.requests().getFirst();
+        assertThat(request.method(), is("GET"));
+        assertThat(request.path(), is("/k8s/v1/regions/fr-par/clusters"));
+    }
+
+    @Test
+    void fetchOneReturnsFirstCluster() throws Exception {
+        mock.respondWith(200, RESPONSE);
+
+        var task = List.builder()
+            .secretKey(Property.ofValue("test-secret-key"))
+            .fetchType(Property.ofValue(FetchType.FETCH_ONE))
+            .build();
+
+        var output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getCluster().getId(), is("c1"));
+        assertThat(output.getClusters(), is(nullValue()));
+        assertThat(output.getSize(), is(2));
+    }
+
+    @Test
+    void storeWritesClustersToInternalStorage() throws Exception {
+        mock.respondWith(200, RESPONSE);
+
+        var task = List.builder()
+            .secretKey(Property.ofValue("test-secret-key"))
+            .fetchType(Property.ofValue(FetchType.STORE))
+            .build();
+
+        var runContext = runContextFactory.of(Map.of());
+        var output = task.run(runContext);
+
+        assertThat(output.getUri(), is(notNullValue()));
+
+        try (var reader = new InputStreamReader(runContext.storage().getFile(output.getUri()), StandardCharsets.UTF_8)) {
+            var stored = FileSerde.readAll(reader, Cluster.class).collectList().block();
+            assertThat(stored, hasSize(2));
+            assertThat(stored.getFirst().getId(), is("c1"));
+        }
+    }
+
+    @Test
+    void noneReturnsOnlyTheCount() throws Exception {
+        mock.respondWith(200, RESPONSE);
+
+        var task = List.builder()
+            .secretKey(Property.ofValue("test-secret-key"))
+            .fetchType(Property.ofValue(FetchType.NONE))
+            .build();
+
+        var output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getSize(), is(2));
+        assertThat(output.getClusters(), is(nullValue()));
+        assertThat(output.getCluster(), is(nullValue()));
+        assertThat(output.getUri(), is(nullValue()));
+    }
+
+    @Test
+    void handlesEmptyResponseBody() throws Exception {
+        mock.respondWith(200, "");
+
+        var task = List.builder()
+            .secretKey(Property.ofValue("test-secret-key"))
+            .build();
+
+        var output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getSize(), is(0));
+        assertThat(output.getClusters(), is(empty()));
+    }
+}
