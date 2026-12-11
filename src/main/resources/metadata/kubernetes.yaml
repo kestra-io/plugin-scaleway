@@ -1,0 +1,8 @@
+group: io.kestra.plugin.scaleway.kubernetes
+name: "kubernetes"
+title: "Scaleway Kubernetes Kapsule"
+description: "Tasks and a trigger for managing Scaleway Kubernetes Kapsule clusters and node pools: create, read, list, delete, resize pools, download kubeconfig, and react to cluster status changes."
+body: "All tasks authenticate with an IAM API secret key and target a regional Kapsule endpoint (fr-par, nl-ams, or pl-waw)."
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"

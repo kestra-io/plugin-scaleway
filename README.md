@@ -39,14 +39,13 @@
 
 ## Why
 
-- What user problem does this solve? Teams need a concrete starting point for building and validating new Kestra plugins without recreating the same project scaffolding from scratch.
-- Why would a team adopt this plugin in a workflow? It gives plugin authors a ready-made reference repo they can adapt alongside their own build, test, and publishing workflow.
-- What operational/business outcome does it enable? It shortens plugin delivery time, reduces setup mistakes, and makes internal or partner plugin development more repeatable.
+- Teams running workloads on Scaleway can provision, inspect, scale and tear down Kubernetes Kapsule clusters from a Kestra flow instead of scripting the Scaleway API or the `scw` CLI.
+- A flow can create a cluster, wait for it to become ready with the trigger, download its kubeconfig, and hand off to `io.kestra.plugin.kubernetes` tasks.
 
 ## What
 
-- Provides plugin components under `io.kestra.plugin.scaleway`.
-- Includes classes such as `Example`, `Trigger`.
+- `io.kestra.plugin.scaleway.kubernetes`: `Create`, `Get`, `List`, `Delete`, `CreatePool`, `ResizePool`, `DeletePool`, `GetKubeconfig` tasks and a `Trigger` on cluster status.
+- Authenticates with a Scaleway IAM API secret key (`secretKey`) and targets a region (`region`, defaults to `fr-par`).
 
 ## Documentation
 * Full documentation can be found under: [kestra.io/docs](https://kestra.io/docs)

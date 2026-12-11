@@ -1,6 +1,6 @@
 @PluginSubGroup(
     title = "Scaleway",
-    description = "Scaleway plugin for Kestra",
+    description = "Tasks and a trigger to manage Scaleway cloud resources, starting with Kubernetes Kapsule clusters.",
     categories = PluginSubGroup.PluginCategory.CLOUD
 )
 package io.kestra.plugin.scaleway;

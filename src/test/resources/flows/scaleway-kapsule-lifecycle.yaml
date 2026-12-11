@@ -1,0 +1,48 @@
+id: scaleway-kapsule-lifecycle
+namespace: io.kestra.tests
+
+inputs:
+  - id: endpoint
+    type: STRING
+
+tasks:
+  - id: create
+    type: io.kestra.plugin.scaleway.kubernetes.Create
+    secretKey: test-secret-key
+    endpoint: "{{ inputs.endpoint }}"
+    projectId: test-project
+    name: qa-cluster
+    kubernetesVersion: "1.31.2"
+
+  - id: create_pool
+    type: io.kestra.plugin.scaleway.kubernetes.CreatePool
+    secretKey: test-secret-key
+    endpoint: "{{ inputs.endpoint }}"
+    clusterId: "{{ outputs.create.id }}"
+    name: workers
+    nodeType: DEV1-M
+    size: 1
+
+  - id: resize_pool
+    type: io.kestra.plugin.scaleway.kubernetes.ResizePool
+    secretKey: test-secret-key
+    endpoint: "{{ inputs.endpoint }}"
+    poolId: "{{ outputs.create_pool.id }}"
+    maxSize: 3
+
+  - id: check_resize
+    type: io.kestra.plugin.core.execution.Assert
+    conditions:
+      - "{{ outputs.resize_pool.maxSize == 3 }}"
+
+  - id: delete_pool
+    type: io.kestra.plugin.scaleway.kubernetes.DeletePool
+    secretKey: test-secret-key
+    endpoint: "{{ inputs.endpoint }}"
+    poolId: "{{ outputs.create_pool.id }}"
+
+  - id: delete
+    type: io.kestra.plugin.scaleway.kubernetes.Delete
+    secretKey: test-secret-key
+    endpoint: "{{ inputs.endpoint }}"
+    clusterId: "{{ outputs.create.id }}"

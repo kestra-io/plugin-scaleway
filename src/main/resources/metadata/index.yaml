@@ -1,8 +1,8 @@
 group: io.kestra.plugin.scaleway
 name: "scaleway"
 title: "Scaleway"
-description: "Scaleway plugin for Kestra"
-body: ""
+description: "Tasks and a trigger to manage Scaleway Kubernetes Kapsule clusters and node pools from Kestra workflows."
+body: "Authenticate with a Scaleway IAM API secret key (`secretKey`) and target a region (`region`, defaults to fr-par)."
 videos: []
 createdBy: "Kestra Core Team"
 managedBy: "Kestra Core Team"
