@@ -9,6 +9,7 @@ Every task and the trigger authenticate with a Scaleway IAM API secret key, sent
 - `secretKey` (required): an IAM API secret key. Store it as a [secret](https://kestra.io/docs/concepts/secret) and reference it with `{{ secret('SCW_SECRET_KEY') }}`, never inline.
 - `region` (optional, defaults to `fr-par`): the Scaleway region hosting the resources, one of `fr-par`, `nl-ams`, or `pl-waw`.
 - `projectId` (optional): the Scaleway project ID owning the resources, required when the API key is not already scoped to a single project.
+- `endpoint` (optional, defaults to `https://api.scaleway.com`): the API base URL. Override only to target a proxy or a mock.
 
 Set `secretKey` and `region` once with [plugin defaults](https://kestra.io/docs/workflow-components/plugin-defaults) to avoid repeating them on every task.
 

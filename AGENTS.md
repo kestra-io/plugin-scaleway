@@ -3,7 +3,7 @@
 ## What
 
 - Provides plugin components under `io.kestra.plugin.scaleway`.
-- Root package holds shared connection/HTTP plumbing: `AbstractScalewayConnection` (base class for every task, holds `secretKey`, `region`, `projectId`) and `ScalewayHttp` (static HTTP + auth + error-parsing helper shared by tasks and the trigger, since a trigger cannot extend a Task base class).
+- Root package holds shared connection/HTTP plumbing: `AbstractScalewayConnection` (base class for every task, holds `secretKey`, `region`, `projectId`, `endpoint`) and `ScalewayHttp` (static HTTP + auth + error-parsing helper shared by tasks and the trigger, since a trigger cannot extend a Task base class).
 - `io.kestra.plugin.scaleway.kubernetes` provides tasks and a trigger for Scaleway Kubernetes Kapsule: `Create`, `Get`, `List`, `Delete`, `CreatePool`, `ResizePool`, `DeletePool`, `GetKubeconfig`, and `Trigger`.
 
 ## Why
