@@ -6,7 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.EqualsAndHashCode;
@@ -66,6 +66,6 @@ public class Get extends AbstractKapsule implements RunnableTask<Cluster> {
         var url = "%s/clusters/%s".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "GET", url);
 
-        return ScalewayHttp.readRequired(response, Cluster.class, "cluster '%s'".formatted(rClusterId));
+        return ScalewayClient.readRequired(response, Cluster.class, "cluster '%s'".formatted(rClusterId));
     }
 }

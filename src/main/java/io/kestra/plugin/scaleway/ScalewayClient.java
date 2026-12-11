@@ -15,13 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 // Static so Trigger, which cannot extend a Task base class, shares the same HTTP and error handling.
-public final class ScalewayHttp {
+public final class ScalewayClient {
 
     public static final String DEFAULT_ENDPOINT = "https://api.scaleway.com";
 
     public static final ObjectMapper MAPPER = JacksonMapper.ofJson();
 
-    private ScalewayHttp() {
+    private ScalewayClient() {
     }
 
     public static String k8sRegionalUrl(String rEndpoint, String rRegion) {

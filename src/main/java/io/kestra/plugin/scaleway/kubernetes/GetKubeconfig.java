@@ -7,7 +7,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -73,7 +73,7 @@ public class GetKubeconfig extends AbstractKapsule implements RunnableTask<GetKu
 
         var url = "%s/clusters/%s/kubeconfig".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "GET", url);
-        var kubeconfig = ScalewayHttp.readRequired(response, KubeconfigResponse.class, "kubeconfig for cluster '%s'".formatted(rClusterId));
+        var kubeconfig = ScalewayClient.readRequired(response, KubeconfigResponse.class, "kubeconfig for cluster '%s'".formatted(rClusterId));
 
         if (kubeconfig.getContent() == null || kubeconfig.getContent().isBlank()) {
             throw new IllegalStateException("Empty kubeconfig content returned by the Scaleway API for cluster '%s'".formatted(rClusterId));

@@ -6,7 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -130,7 +130,7 @@ public class Create extends AbstractKapsule implements RunnableTask<Cluster> {
 
         var url = "%s/clusters".formatted(regionalUrl(runContext, rRegion));
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
-        var cluster = ScalewayHttp.readRequired(response, Cluster.class, "created cluster '%s'".formatted(rName));
+        var cluster = ScalewayClient.readRequired(response, Cluster.class, "created cluster '%s'".formatted(rName));
 
         logger.info("Created Kapsule cluster {} ({})", cluster.getName(), cluster.getId());
 

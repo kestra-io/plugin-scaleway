@@ -6,7 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.EqualsAndHashCode;
@@ -102,6 +102,6 @@ public class ResizePool extends AbstractKapsule implements RunnableTask<Pool> {
         var url = "%s/pools/%s".formatted(regionalUrl(runContext, rRegion), rPoolId);
         var response = call(runContext, "PATCH", url, MAPPER.writeValueAsString(body));
 
-        return ScalewayHttp.readRequired(response, Pool.class, "pool '%s'".formatted(rPoolId));
+        return ScalewayClient.readRequired(response, Pool.class, "pool '%s'".formatted(rPoolId));
     }
 }

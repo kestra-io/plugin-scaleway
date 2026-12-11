@@ -14,7 +14,7 @@ import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.storages.kv.KVMetadata;
 import io.kestra.core.storages.kv.KVValueAndMetadata;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -93,7 +93,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     )
     @Builder.Default
     @PluginProperty(group = "connection")
-    protected Property<String> endpoint = Property.ofValue(ScalewayHttp.DEFAULT_ENDPOINT);
+    protected Property<String> endpoint = Property.ofValue(ScalewayClient.DEFAULT_ENDPOINT);
 
     @Schema(title = "Cluster ID", description = "UUID of the Kapsule cluster to watch.")
     @NotNull
@@ -132,10 +132,10 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .filter(statuses -> !statuses.isEmpty())
             .orElse(List.of("ready"));
 
-        var rEndpoint = runContext.render(this.endpoint).as(String.class).orElse(ScalewayHttp.DEFAULT_ENDPOINT);
-        var url = "%s/clusters/%s".formatted(ScalewayHttp.k8sRegionalUrl(rEndpoint, rRegion), rClusterId);
-        var body = ScalewayHttp.call(runContext, rSecretKey, "GET", url);
-        var cluster = ScalewayHttp.readRequired(body, Cluster.class, "cluster '%s'".formatted(rClusterId));
+        var rEndpoint = runContext.render(this.endpoint).as(String.class).orElse(ScalewayClient.DEFAULT_ENDPOINT);
+        var url = "%s/clusters/%s".formatted(ScalewayClient.k8sRegionalUrl(rEndpoint, rRegion), rClusterId);
+        var body = ScalewayClient.call(runContext, rSecretKey, "GET", url);
+        var cluster = ScalewayClient.readRequired(body, Cluster.class, "cluster '%s'".formatted(rClusterId));
         var status = cluster.getStatus();
 
         var kv = runContext.namespaceKv(context.getNamespace());

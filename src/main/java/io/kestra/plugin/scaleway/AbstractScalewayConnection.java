@@ -45,7 +45,7 @@ public abstract class AbstractScalewayConnection extends Task {
     )
     @Builder.Default
     @PluginProperty(group = "connection")
-    protected Property<String> endpoint = Property.ofValue(ScalewayHttp.DEFAULT_ENDPOINT);
+    protected Property<String> endpoint = Property.ofValue(ScalewayClient.DEFAULT_ENDPOINT);
 
     @Schema(
         title = "Project ID",
@@ -54,7 +54,7 @@ public abstract class AbstractScalewayConnection extends Task {
     @PluginProperty(group = "connection")
     protected Property<String> projectId;
 
-    protected static final ObjectMapper MAPPER = ScalewayHttp.MAPPER;
+    protected static final ObjectMapper MAPPER = ScalewayClient.MAPPER;
 
     protected String rSecretKey(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(secretKey).as(String.class)
@@ -66,7 +66,7 @@ public abstract class AbstractScalewayConnection extends Task {
     }
 
     protected String rEndpoint(RunContext runContext) throws IllegalVariableEvaluationException {
-        return runContext.render(endpoint).as(String.class).orElse(ScalewayHttp.DEFAULT_ENDPOINT);
+        return runContext.render(endpoint).as(String.class).orElse(ScalewayClient.DEFAULT_ENDPOINT);
     }
 
     protected String rProjectId(RunContext runContext) throws IllegalVariableEvaluationException {
@@ -74,10 +74,10 @@ public abstract class AbstractScalewayConnection extends Task {
     }
 
     protected String call(RunContext runContext, String method, String url) throws Exception {
-        return ScalewayHttp.call(runContext, rSecretKey(runContext), method, url);
+        return ScalewayClient.call(runContext, rSecretKey(runContext), method, url);
     }
 
     protected String call(RunContext runContext, String method, String url, String jsonBody) throws Exception {
-        return ScalewayHttp.call(runContext, rSecretKey(runContext), method, url, jsonBody);
+        return ScalewayClient.call(runContext, rSecretKey(runContext), method, url, jsonBody);
     }
 }

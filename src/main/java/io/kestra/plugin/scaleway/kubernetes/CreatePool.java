@@ -6,7 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.scaleway.ScalewayHttp;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -131,6 +131,6 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
         var url = "%s/clusters/%s/pools".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
 
-        return ScalewayHttp.readRequired(response, Pool.class, "created pool '%s'".formatted(rName));
+        return ScalewayClient.readRequired(response, Pool.class, "created pool '%s'".formatted(rName));
     }
 }
