@@ -1,90 +1,70 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
-@Execution(ExecutionMode.SAME_THREAD)
+@WireMockTest
 class GetKubeconfigTest {
+    private static final String KUBECONFIG_URL = "/k8s/v1/regions/fr-par/clusters/c1/kubeconfig";
+    private static final String KUBECONFIG_YAML = "apiVersion: v1\nkind: Config\nclusters:\n  - name: prod\n";
 
     @Inject
     private RunContextFactory runContextFactory;
 
-    private MockScalewayServer mock;
-
-    private static final String KUBECONFIG_YAML = "apiVersion: v1\nkind: Config\nclusters:\n  - name: prod\n";
-
-    @BeforeEach
-    void setUp() throws Exception {
-        mock = new MockScalewayServer();
-    }
-
-    @AfterEach
-    void tearDown() {
-        mock.close();
-    }
-
-    private void respondWithEncodedKubeconfig() {
-        var encoded = Base64.getEncoder().encodeToString(KUBECONFIG_YAML.getBytes(StandardCharsets.UTF_8));
-        mock.respondWith(200, "{\"name\":\"prod\",\"content\":\"%s\",\"kind\":\"kubeconfig\",\"region\":\"fr-par\"}".formatted(encoded));
-    }
-
     @Test
-    void storesDecodedKubeconfig() throws Exception {
-        respondWithEncodedKubeconfig();
-
-        var task = GetKubeconfig.builder()
-            .id(IdUtils.create())
-            .secretKey(Property.ofValue("test-secret-key"))
-            .endpoint(Property.ofValue(mock.baseUrl()))
-            .region(Property.ofValue("fr-par"))
-            .clusterId(Property.ofValue("c1"))
-            .build();
+    void storesDecodedKubeconfig(WireMockRuntimeInfo wm) throws Exception {
+        var encoded = Base64.getEncoder().encodeToString(KUBECONFIG_YAML.getBytes(StandardCharsets.UTF_8));
+        stubFor(get(urlEqualTo(KUBECONFIG_URL)).willReturn(okJson("""
+            {"name":"prod","content":"%s"}
+            """.formatted(encoded))));
 
         var runContext = runContextFactory.of(Map.of());
-        var output = task.run(runContext);
+        var output = task(wm).run(runContext);
 
-        assertThat(output.getUri(), is(notNullValue()));
-
-        try (var is = runContext.storage().getFile(output.getUri())) {
-            var stored = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(stored, is(KUBECONFIG_YAML));
+        try (var stream = runContext.storage().getFile(output.getUri())) {
+            assertThat(new String(stream.readAllBytes(), StandardCharsets.UTF_8), is(KUBECONFIG_YAML));
         }
-
-        var request = mock.requests().getFirst();
-        assertThat(request.method(), is("GET"));
-        assertThat(request.path(), is("/k8s/v1/regions/fr-par/clusters/c1/kubeconfig"));
+        verify(getRequestedFor(urlEqualTo(KUBECONFIG_URL)));
     }
 
     @Test
-    void throwsOnEmptyKubeconfigContent() {
-        mock.respondWith(200, "{\"name\":\"prod\",\"content\":\"\"}");
+    void throwsOnEmptyKubeconfigContent(WireMockRuntimeInfo wm) {
+        stubFor(get(urlEqualTo(KUBECONFIG_URL)).willReturn(okJson("""
+            {"name":"prod","content":""}
+            """)));
 
-        var task = GetKubeconfig.builder()
+        var ex = assertThrows(IllegalStateException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
+
+        assertThat(ex.getMessage(), containsString("Empty kubeconfig content"));
+    }
+
+    private static GetKubeconfig task(WireMockRuntimeInfo wm) {
+        return GetKubeconfig.builder()
             .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
-            .endpoint(Property.ofValue(mock.baseUrl()))
+            .endpoint(Property.ofValue(wm.getHttpBaseUrl()))
             .clusterId(Property.ofValue("c1"))
             .build();
-
-        var ex = assertThrows(IllegalStateException.class,
-            () -> task.run(runContextFactory.of(Map.of())));
-        assertThat(ex.getMessage(), containsString("Empty kubeconfig content"));
     }
 }
