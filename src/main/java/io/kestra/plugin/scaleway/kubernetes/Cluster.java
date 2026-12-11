@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 
+import java.time.Instant;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -46,11 +47,11 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     @Schema(title = "Tags", description = "Tags attached to the cluster.")
     private final List<String> tags;
 
-    @Schema(title = "Creation timestamp", description = "ISO-8601 timestamp of when the cluster was created.")
+    @Schema(title = "Creation timestamp", description = "Timestamp of when the cluster was created.")
     @JsonAlias("created_at")
-    private final String createdAt;
+    private final Instant createdAt;
 
-    @Schema(title = "Last update timestamp", description = "ISO-8601 timestamp of the last update to the cluster.")
+    @Schema(title = "Last update timestamp", description = "Timestamp of the last update to the cluster.")
     @JsonAlias("updated_at")
-    private final String updatedAt;
+    private final Instant updatedAt;
 }

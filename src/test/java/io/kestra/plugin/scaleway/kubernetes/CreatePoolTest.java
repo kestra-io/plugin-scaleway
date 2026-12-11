@@ -3,6 +3,7 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ class CreatePoolTest {
             """);
 
         var task = CreatePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
@@ -73,6 +75,7 @@ class CreatePoolTest {
         mock.respondWith(200, "{\"id\":\"p1\",\"name\":\"workers\"}");
 
         var task = CreatePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
@@ -94,6 +97,7 @@ class CreatePoolTest {
         mock.respondWith(400, "{\"type\":\"invalid_arguments\",\"message\":\"unknown node type\"}");
 
         var task = CreatePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))

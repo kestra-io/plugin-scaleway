@@ -6,6 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scaleway.ScalewayHttp;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -68,16 +69,16 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
     @PluginProperty(group = "main")
     private Property<String> nodeType;
 
-    @Schema(title = "Pool size", description = "Number of nodes to create in the pool.")
+    @Schema(title = "Pool size", description = "Number of nodes to create in the pool, 0 or more.")
     @NotNull
     @PluginProperty(group = "main")
     private Property<Integer> size;
 
-    @Schema(title = "Minimum size", description = "Lower bound used by the autoscaler when autoscaling is enabled.")
+    @Schema(title = "Minimum size", description = "Lower bound used by the autoscaler when autoscaling is enabled, 0 or more.")
     @PluginProperty(group = "advanced")
     private Property<Integer> minSize;
 
-    @Schema(title = "Maximum size", description = "Upper bound used by the autoscaler when autoscaling is enabled.")
+    @Schema(title = "Maximum size", description = "Upper bound used by the autoscaler when autoscaling is enabled, 0 or more.")
     @PluginProperty(group = "advanced")
     private Property<Integer> maxSize;
 
@@ -106,6 +107,9 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
             .orElseThrow(() -> new IllegalArgumentException("size is required to create a node pool"));
         var rMinSize = runContext.render(minSize).as(Integer.class).orElse(null);
         var rMaxSize = runContext.render(maxSize).as(Integer.class).orElse(null);
+        requireNonNegative(rSize, "size");
+        requireNonNegative(rMinSize, "minSize");
+        requireNonNegative(rMaxSize, "maxSize");
         var rAutoscaling = runContext.render(autoscaling).as(Boolean.class).orElse(false);
         var rAutohealing = runContext.render(autohealing).as(Boolean.class).orElse(true);
 
@@ -127,6 +131,6 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
         var url = "%s/clusters/%s/pools".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
 
-        return readJson(response, Pool.class, "created pool '%s'".formatted(rName));
+        return ScalewayHttp.readRequired(response, Pool.class, "created pool '%s'".formatted(rName));
     }
 }

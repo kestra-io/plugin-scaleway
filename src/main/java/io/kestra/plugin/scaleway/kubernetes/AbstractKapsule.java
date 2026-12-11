@@ -17,11 +17,14 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 public abstract class AbstractKapsule extends AbstractScalewayConnection {
 
-    protected String regionalUrl(RunContext runContext, String rRegion) throws IllegalVariableEvaluationException {
-        return ScalewayHttp.k8sRegionalUrl(rEndpoint(runContext), rRegion);
+    // @Min cannot validate a Property<Integer> on Kestra 1.3, so bounds are checked after rendering.
+    protected static void requireNonNegative(Integer value, String name) {
+        if (value != null && value < 0) {
+            throw new IllegalArgumentException("%s must be 0 or more, got %d".formatted(name, value));
+        }
     }
 
-    protected <T> T readJson(String body, Class<T> type, String resourceDescription) throws java.io.IOException {
-        return ScalewayHttp.readRequired(body, type, resourceDescription);
+    protected String regionalUrl(RunContext runContext, String rRegion) throws IllegalVariableEvaluationException {
+        return ScalewayHttp.k8sRegionalUrl(rEndpoint(runContext), rRegion);
     }
 }

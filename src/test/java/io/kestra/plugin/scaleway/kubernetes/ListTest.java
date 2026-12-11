@@ -4,6 +4,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.core.serializers.FileSerde;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +46,7 @@ class ListTest {
         mock.respondWith(200, RESPONSE);
 
         var task = List.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
@@ -60,7 +62,7 @@ class ListTest {
 
         var request = mock.requests().getFirst();
         assertThat(request.method(), is("GET"));
-        assertThat(request.path(), is("/k8s/v1/regions/fr-par/clusters"));
+        assertThat(request.path(), is("/k8s/v1/regions/fr-par/clusters?page=1&page_size=100"));
     }
 
     @Test
@@ -68,6 +70,7 @@ class ListTest {
         mock.respondWith(200, RESPONSE);
 
         var task = List.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.FETCH_ONE))
@@ -85,6 +88,7 @@ class ListTest {
         mock.respondWith(200, RESPONSE);
 
         var task = List.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.STORE))
@@ -107,6 +111,7 @@ class ListTest {
         mock.respondWith(200, RESPONSE);
 
         var task = List.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.NONE))
@@ -125,6 +130,7 @@ class ListTest {
         mock.respondWith(200, "");
 
         var task = List.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .build();
@@ -133,5 +139,31 @@ class ListTest {
 
         assertThat(output.getSize(), is(0));
         assertThat(output.getClusters(), is(empty()));
+    }
+
+    @Test
+    void readsEveryPageAndFiltersByProject() throws Exception {
+        mock.respondToPage("/k8s/v1/regions/fr-par/clusters", 1, """
+            {"clusters":[{"id":"c1"}],"total_count":2}
+            """);
+        mock.respondToPage("/k8s/v1/regions/fr-par/clusters", 2, """
+            {"clusters":[{"id":"c2"}],"total_count":2}
+            """);
+
+        var task = List.builder()
+            .id(IdUtils.create())
+            .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
+            .projectId(Property.ofValue("p1"))
+            .build();
+
+        var output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getSize(), is(2));
+        assertThat(output.getClusters().stream().map(Cluster::getId).toList(), contains("c1", "c2"));
+        assertThat(mock.requests().stream().map(MockScalewayServer.Recorded::path).toList(), contains(
+            "/k8s/v1/regions/fr-par/clusters?page=1&page_size=100&project_id=p1",
+            "/k8s/v1/regions/fr-par/clusters?page=2&page_size=100&project_id=p1"
+        ));
     }
 }

@@ -6,6 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scaleway.ScalewayHttp;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -18,7 +19,6 @@ import lombok.experimental.SuperBuilder;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @SuperBuilder
 @ToString
@@ -73,11 +73,11 @@ public class Create extends AbstractKapsule implements RunnableTask<Cluster> {
     @Schema(
         title = "Node pools",
         description = """
-            At least one node pool to create with the cluster. Each entry is a map using the Scaleway API field \
-            names: name, node_type, size, and optionally min_size, max_size, autoscaling, autohealing.
+            Node pools to create with the cluster. Each entry is a map using the Scaleway API field names: \
+            name, node_type, size, and optionally min_size, max_size, autoscaling, autohealing. Without pools \
+            the cluster stays in pool_required until a CreatePool task adds one.
             """
     )
-    @NotNull
     @PluginProperty(group = "main")
     private Property<List<Map<String, Object>>> pools;
 
@@ -107,12 +107,9 @@ public class Create extends AbstractKapsule implements RunnableTask<Cluster> {
         var rType = runContext.render(clusterType).as(String.class).orElse("kapsule");
         var rCni = runContext.render(cni).as(String.class).orElse("cilium");
         var rProjectId = rProjectId(runContext);
-        var rTags = Optional.ofNullable(runContext.render(tags).asList(String.class)).orElse(List.of());
+        var rTags = runContext.render(tags).asList(String.class);
 
         var rPools = runContext.render(pools).asList(Map.class);
-        if (rPools.isEmpty()) {
-            throw new IllegalArgumentException("pools must contain at least one node pool to create a Kapsule cluster");
-        }
 
         var body = new LinkedHashMap<String, Object>();
         body.put("name", rName);
@@ -125,13 +122,15 @@ public class Create extends AbstractKapsule implements RunnableTask<Cluster> {
         if (!rTags.isEmpty()) {
             body.put("tags", rTags);
         }
-        body.put("pools", rPools);
+        if (!rPools.isEmpty()) {
+            body.put("pools", rPools);
+        }
 
         logger.info("Creating Kapsule cluster '{}' in region {}", rName, rRegion);
 
         var url = "%s/clusters".formatted(regionalUrl(runContext, rRegion));
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
-        var cluster = readJson(response, Cluster.class, "created cluster '%s'".formatted(rName));
+        var cluster = ScalewayHttp.readRequired(response, Cluster.class, "created cluster '%s'".formatted(rName));
 
         logger.info("Created Kapsule cluster {} ({})", cluster.getName(), cluster.getId());
 

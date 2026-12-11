@@ -3,6 +3,7 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,7 @@ class CreateTest {
             """.formatted(clusterId));
 
         var task = Create.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
@@ -69,19 +71,21 @@ class CreateTest {
     }
 
     @Test
-    void throwsWhenPoolsAreEmpty() {
+    void createsClusterWithoutPools() throws Exception {
+        mock.respondWith(200, "{\"id\":\"c1\",\"name\":\"prod-cluster\",\"status\":\"pool_required\"}");
+
         var task = Create.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .name(Property.ofValue("prod-cluster"))
             .kubernetesVersion(Property.ofValue("1.30.5"))
-            .pools(Property.ofValue(List.of()))
             .build();
 
-        var ex = assertThrows(IllegalArgumentException.class,
-            () -> task.run(runContextFactory.of(Map.of())));
-        assertThat(ex.getMessage(), containsString("pools"));
-        assertThat(mock.requests(), is(empty()));
+        var cluster = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(cluster.getStatus(), is("pool_required"));
+        assertThat(mock.requests().getFirst().body(), not(containsString("pools")));
     }
 
     @Test
@@ -89,6 +93,7 @@ class CreateTest {
         mock.respondWith(400, "{\"type\":\"invalid_arguments\",\"message\":\"invalid Kubernetes version\"}");
 
         var task = Create.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .name(Property.ofValue("prod-cluster"))

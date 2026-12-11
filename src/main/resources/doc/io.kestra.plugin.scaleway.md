@@ -19,14 +19,14 @@ Set `secretKey` and `region` once with [plugin defaults](https://kestra.io/docs/
 
 Tasks for managing Kapsule clusters and their node pools:
 
-- `Create`: creates a cluster with at least one node pool, returns as soon as the API accepts the request without waiting for it to become ready.
+- `Create`: creates a cluster, optionally with node pools, and returns as soon as the API accepts the request without waiting for it to become ready. Without pools the cluster stays in `pool_required` until `CreatePool` adds one.
 - `Get`: reads a single cluster's current details and status.
-- `List`: lists clusters in the configured region and project; supports `fetchType` (`FETCH`, `FETCH_ONE`, `STORE`, `NONE`).
+- `List`: lists every cluster in the configured region, filtered by `projectId` when set. Supports `fetchType` (`FETCH`, `FETCH_ONE`, `STORE`, `NONE`).
 - `Delete`: permanently deletes a cluster, optionally with `withAdditionalResources` to also remove load balancers and volumes Kapsule created.
 - `CreatePool`: adds a node pool to an existing cluster.
 - `ResizePool`: updates a pool's fixed size or autoscaler `minSize`/`maxSize` bounds.
 - `DeletePool`: permanently deletes a node pool.
-- `GetKubeconfig`: downloads and decodes a cluster's kubeconfig. Since it embeds a client certificate and key, it is stored in Kestra internal storage by default (`fetchType: STORE`); set `fetchType: NONE` to get the decoded YAML back inline instead.
+- `GetKubeconfig`: downloads and decodes a cluster's kubeconfig and stores it in Kestra internal storage, since it holds cluster admin credentials. The output is the file URI.
 
 Node pool specs (on `Create.pools` and `CreatePool`) use the Scaleway API's own field names (`node_type`, `min_size`, `max_size`, `autoscaling`, `autohealing`), not camelCase, since they are passed through as a map.
 

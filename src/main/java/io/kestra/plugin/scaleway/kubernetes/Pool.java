@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 
+import java.time.Instant;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 @Jacksonized
@@ -47,11 +48,11 @@ public class Pool implements io.kestra.core.models.tasks.Output {
     @Schema(title = "Autohealing enabled", description = "Whether Scaleway automatically replaces unhealthy nodes in the pool.")
     private final Boolean autohealing;
 
-    @Schema(title = "Creation timestamp", description = "ISO-8601 timestamp of when the pool was created.")
+    @Schema(title = "Creation timestamp", description = "Timestamp of when the pool was created.")
     @JsonAlias("created_at")
-    private final String createdAt;
+    private final Instant createdAt;
 
-    @Schema(title = "Last update timestamp", description = "ISO-8601 timestamp of the last update to the pool.")
+    @Schema(title = "Last update timestamp", description = "Timestamp of the last update to the pool.")
     @JsonAlias("updated_at")
-    private final String updatedAt;
+    private final Instant updatedAt;
 }

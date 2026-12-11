@@ -3,6 +3,7 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +45,7 @@ class GetTest {
             """.formatted(clusterId));
 
         var task = Get.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("nl-ams"))
@@ -67,6 +69,7 @@ class GetTest {
         mock.respondWith(404, "{\"type\":\"not_found\",\"message\":\"cluster not found\"}");
 
         var task = Get.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("unknown-cluster"))
@@ -82,6 +85,7 @@ class GetTest {
         mock.respondWith(200, "");
 
         var task = Get.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("some-cluster"))

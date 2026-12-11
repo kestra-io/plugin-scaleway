@@ -3,6 +3,7 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ class DeleteTest {
         mock.respondWith(200, "{\"id\":\"c1\",\"status\":\"deleting\"}");
 
         var task = Delete.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("pl-waw"))
@@ -61,6 +63,7 @@ class DeleteTest {
         mock.respondWith(200, "{\"id\":\"c1\",\"status\":\"deleting\"}");
 
         var task = Delete.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
@@ -77,6 +80,7 @@ class DeleteTest {
         mock.respondWith(403, "{\"type\":\"permission_denied\",\"message\":\"insufficient permissions\"}");
 
         var task = Delete.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))

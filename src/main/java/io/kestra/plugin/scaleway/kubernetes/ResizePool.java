@@ -6,6 +6,7 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scaleway.ScalewayHttp;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.EqualsAndHashCode;
@@ -55,15 +56,15 @@ public class ResizePool extends AbstractKapsule implements RunnableTask<Pool> {
     @PluginProperty(group = "main")
     private Property<String> poolId;
 
-    @Schema(title = "Pool size", description = "New fixed number of nodes in the pool.")
+    @Schema(title = "Pool size", description = "New fixed number of nodes in the pool, 0 or more.")
     @PluginProperty(group = "main")
     private Property<Integer> size;
 
-    @Schema(title = "Minimum size", description = "New lower bound used by the autoscaler.")
+    @Schema(title = "Minimum size", description = "New lower bound used by the autoscaler, 0 or more.")
     @PluginProperty(group = "advanced")
     private Property<Integer> minSize;
 
-    @Schema(title = "Maximum size", description = "New upper bound used by the autoscaler.")
+    @Schema(title = "Maximum size", description = "New upper bound used by the autoscaler, 0 or more.")
     @PluginProperty(group = "advanced")
     private Property<Integer> maxSize;
 
@@ -77,6 +78,9 @@ public class ResizePool extends AbstractKapsule implements RunnableTask<Pool> {
         var rSize = runContext.render(size).as(Integer.class).orElse(null);
         var rMinSize = runContext.render(minSize).as(Integer.class).orElse(null);
         var rMaxSize = runContext.render(maxSize).as(Integer.class).orElse(null);
+        requireNonNegative(rSize, "size");
+        requireNonNegative(rMinSize, "minSize");
+        requireNonNegative(rMaxSize, "maxSize");
 
         if (rSize == null && rMinSize == null && rMaxSize == null) {
             throw new IllegalArgumentException("At least one of size, minSize, or maxSize is required to resize a node pool");
@@ -98,6 +102,6 @@ public class ResizePool extends AbstractKapsule implements RunnableTask<Pool> {
         var url = "%s/pools/%s".formatted(regionalUrl(runContext, rRegion), rPoolId);
         var response = call(runContext, "PATCH", url, MAPPER.writeValueAsString(body));
 
-        return readJson(response, Pool.class, "pool '%s'".formatted(rPoolId));
+        return ScalewayHttp.readRequired(response, Pool.class, "pool '%s'".formatted(rPoolId));
     }
 }

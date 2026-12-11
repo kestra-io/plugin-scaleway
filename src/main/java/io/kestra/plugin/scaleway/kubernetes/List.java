@@ -21,8 +21,7 @@ import lombok.experimental.SuperBuilder;
 import java.io.FileOutputStream;
 import java.net.URI;
 
-// Class is named `List` per the issue's naming convention (Create/Get/List/Delete), so java.util.List
-// cannot be imported here without a name clash and is referenced fully qualified throughout this file.
+// Named List to match Create/Get/Delete, so java.util.List is written fully qualified here.
 @SuperBuilder
 @ToString
 @EqualsAndHashCode
@@ -54,6 +53,8 @@ import java.net.URI;
     }
 )
 public class List extends AbstractKapsule implements RunnableTask<List.Output> {
+    private static final int PAGE_SIZE = 100;
+
 
     @Schema(
         title = "How to fetch the results",
@@ -68,14 +69,12 @@ public class List extends AbstractKapsule implements RunnableTask<List.Output> {
         var logger = runContext.logger();
 
         var rRegion = rRegion(runContext);
+        var rProjectId = rProjectId(runContext);
         var rFetchType = runContext.render(fetchType).as(FetchType.class).orElse(FetchType.FETCH);
 
         logger.info("Listing Kapsule clusters in region {}", rRegion);
 
-        var url = "%s/clusters".formatted(regionalUrl(runContext, rRegion));
-        var response = call(runContext, "GET", url);
-        var page = response == null || response.isBlank() ? new ClusterListResponse() : MAPPER.readValue(response, ClusterListResponse.class);
-        var clusters = page.getClusters();
+        var clusters = fetchAll(runContext, rRegion, rProjectId);
 
         logger.info("Found {} Kapsule cluster(s)", clusters.size());
 
@@ -91,6 +90,23 @@ public class List extends AbstractKapsule implements RunnableTask<List.Output> {
         }
 
         return builder.build();
+    }
+
+    private java.util.List<Cluster> fetchAll(RunContext runContext, String rRegion, String rProjectId) throws Exception {
+        var clusters = new java.util.ArrayList<Cluster>();
+        var projectFilter = rProjectId == null ? "" : "&project_id=%s".formatted(rProjectId);
+
+        for (var page = 1; ; page++) {
+            var url = "%s/clusters?page=%d&page_size=%d%s".formatted(regionalUrl(runContext, rRegion), page, PAGE_SIZE, projectFilter);
+            var response = call(runContext, "GET", url);
+            var result = response.isBlank() ? new ClusterListResponse() : MAPPER.readValue(response, ClusterListResponse.class);
+            clusters.addAll(result.getClusters());
+
+            var total = result.getTotalCount() == null ? clusters.size() : result.getTotalCount();
+            if (result.getClusters().isEmpty() || clusters.size() >= total) {
+                return clusters;
+            }
+        }
     }
 
     private static URI store(RunContext runContext, java.util.List<Cluster> clusters) throws Exception {

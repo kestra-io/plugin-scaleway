@@ -2,8 +2,8 @@ package io.kestra.plugin.scaleway.kubernetes;
 
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
-import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,10 +46,11 @@ class GetKubeconfigTest {
     }
 
     @Test
-    void storesDecodedKubeconfigByDefault() throws Exception {
+    void storesDecodedKubeconfig() throws Exception {
         respondWithEncodedKubeconfig();
 
         var task = GetKubeconfig.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
@@ -60,7 +61,6 @@ class GetKubeconfigTest {
         var output = task.run(runContext);
 
         assertThat(output.getUri(), is(notNullValue()));
-        assertThat(output.getContent(), is(nullValue()));
 
         try (var is = runContext.storage().getFile(output.getUri())) {
             var stored = new String(is.readAllBytes(), StandardCharsets.UTF_8);
@@ -73,41 +73,11 @@ class GetKubeconfigTest {
     }
 
     @Test
-    void returnsDecodedContentInlineWhenFetchTypeIsNone() throws Exception {
-        respondWithEncodedKubeconfig();
-
-        var task = GetKubeconfig.builder()
-            .secretKey(Property.ofValue("test-secret-key"))
-            .endpoint(Property.ofValue(mock.baseUrl()))
-            .clusterId(Property.ofValue("c1"))
-            .fetchType(Property.ofValue(FetchType.NONE))
-            .build();
-
-        var output = task.run(runContextFactory.of(Map.of()));
-
-        assertThat(output.getContent(), is(KUBECONFIG_YAML));
-        assertThat(output.getUri(), is(nullValue()));
-    }
-
-    @Test
-    void throwsOnUnsupportedFetchType() {
-        var task = GetKubeconfig.builder()
-            .secretKey(Property.ofValue("test-secret-key"))
-            .endpoint(Property.ofValue(mock.baseUrl()))
-            .clusterId(Property.ofValue("c1"))
-            .fetchType(Property.ofValue(FetchType.FETCH))
-            .build();
-
-        var ex = assertThrows(IllegalArgumentException.class,
-            () -> task.run(runContextFactory.of(Map.of())));
-        assertThat(ex.getMessage(), containsString("STORE or NONE"));
-    }
-
-    @Test
     void throwsOnEmptyKubeconfigContent() {
         mock.respondWith(200, "{\"name\":\"prod\",\"content\":\"\"}");
 
         var task = GetKubeconfig.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))

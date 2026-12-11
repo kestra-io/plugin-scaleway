@@ -1,66 +1,58 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.request;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 final class MockScalewayServer implements AutoCloseable {
 
     record Recorded(String method, String path, String authHeader, String contentType, String body) {
     }
 
-    private final HttpServer server;
-    final CopyOnWriteArrayList<Recorded> requests = new CopyOnWriteArrayList<>();
-    private volatile int status = 200;
-    private volatile String response = "{}";
+    private final WireMockServer server = new WireMockServer(wireMockConfig().dynamicPort());
 
-    MockScalewayServer() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.createContext("/", this::handle);
-        server.setExecutor(Executors.newSingleThreadExecutor());
+    MockScalewayServer() {
         server.start();
     }
 
     void respondWith(int status, String body) {
-        this.status = status;
-        this.response = body;
+        server.stubFor(any(anyUrl()).willReturn(json(status, body)));
+    }
+
+    void respondTo(String method, String path, String body) {
+        server.stubFor(request(method, urlPathEqualTo(path)).willReturn(json(200, body)));
+    }
+
+    void respondToPage(String path, int page, String body) {
+        server.stubFor(request("GET", urlPathEqualTo(path))
+            .withQueryParam("page", equalTo(String.valueOf(page)))
+            .willReturn(json(200, body)));
     }
 
     String baseUrl() {
-        return "http://localhost:%d".formatted(server.getAddress().getPort());
+        return server.baseUrl();
     }
 
-    List<Recorded> requests() {
-        return requests;
+    java.util.List<Recorded> requests() {
+        return server.getAllServeEvents().reversed().stream()
+            .map(event -> event.getRequest())
+            .map(r -> new Recorded(r.getMethod().getName(), r.getUrl(), r.getHeader("X-Auth-Token"), r.getHeader("Content-Type"), r.getBodyAsString()))
+            .toList();
     }
 
-    private void handle(HttpExchange exchange) throws IOException {
-        var bodyBytes = exchange.getRequestBody().readAllBytes();
-
-        requests.add(new Recorded(
-            exchange.getRequestMethod(),
-            exchange.getRequestURI().toString(),
-            exchange.getRequestHeaders().getFirst("X-Auth-Token"),
-            exchange.getRequestHeaders().getFirst("Content-Type"),
-            new String(bodyBytes, StandardCharsets.UTF_8)
-        ));
-
-        var responseBytes = response.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(status, responseBytes.length);
-        try (var os = exchange.getResponseBody()) {
-            os.write(responseBytes);
-        }
+    private static ResponseDefinitionBuilder json(int status, String body) {
+        return aResponse().withStatus(status).withHeader("Content-Type", "application/json").withBody(body);
     }
 
     @Override
     public void close() {
-        server.stop(0);
+        server.stop();
     }
 }

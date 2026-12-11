@@ -3,6 +3,7 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ class ResizePoolTest {
         mock.respondWith(200, "{\"id\":\"p1\",\"size\":5,\"status\":\"scaling\"}");
 
         var task = ResizePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
@@ -62,6 +64,7 @@ class ResizePoolTest {
         mock.respondWith(200, "{\"id\":\"p1\",\"min_size\":2,\"max_size\":10}");
 
         var task = ResizePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .poolId(Property.ofValue("p1"))
@@ -82,6 +85,7 @@ class ResizePoolTest {
     @Test
     void throwsWhenNoResizeFieldIsProvided() {
         var task = ResizePool.builder()
+            .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(mock.baseUrl()))
             .poolId(Property.ofValue("p1"))
@@ -90,6 +94,22 @@ class ResizePoolTest {
         var ex = assertThrows(IllegalArgumentException.class,
             () -> task.run(runContextFactory.of(Map.of())));
         assertThat(ex.getMessage(), containsString("size"));
+        assertThat(mock.requests(), is(empty()));
+    }
+
+    @Test
+    void rejectsNegativeSize() {
+        var task = ResizePool.builder()
+            .id(IdUtils.create())
+            .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
+            .poolId(Property.ofValue("p1"))
+            .size(Property.ofValue(-1))
+            .build();
+
+        var ex = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of(Map.of())));
+
+        assertThat(ex.getMessage(), is("size must be 0 or more, got -1"));
         assertThat(mock.requests(), is(empty()));
     }
 }

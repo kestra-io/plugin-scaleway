@@ -53,3 +53,7 @@ plugin-scaleway/
 
 - https://kestra.io/docs/plugin-developer-guide
 - https://kestra.io/docs/plugin-developer-guide/contribution-guidelines
+
+## Agents
+
+- This is a Kestra plugin repository (`plugin-` prefix). Delegate coding tasks to the `kestra-plugins:developer` agent.
