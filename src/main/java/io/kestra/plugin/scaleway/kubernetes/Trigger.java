@@ -14,8 +14,10 @@ import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.storages.kv.KVMetadata;
 import io.kestra.core.storages.kv.KVValueAndMetadata;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 // Connection properties duplicate AbstractScalewayConnection (a trigger cannot extend Task): keep them in lockstep.
 @SuperBuilder
@@ -38,9 +41,10 @@ import java.util.Optional;
 @Schema(
     title = "Trigger on a Scaleway Kapsule cluster status",
     description = """
-        Polls a single Kapsule cluster and fires an execution the first time its status transitions into one \
-        of the configured targetStatuses. The last observed status is persisted in the flow's namespace KV \
-        store so the trigger does not fire again on every subsequent poll while the cluster stays in that status.
+        Polls a single Kapsule cluster and fires an execution when its status changes into one of the \
+        configured targetStatuses. The first poll only records the current status, so a cluster that is already \
+        in a target status does not fire. The last observed status is kept in the flow's namespace KV store. \
+        A cluster that no longer exists (HTTP 404) is reported as DELETED.
         """
 )
 @Plugin(
@@ -55,7 +59,7 @@ import java.util.Optional;
                 tasks:
                   - id: log_ready
                     type: io.kestra.plugin.core.log.Log
-                    message: "Cluster {{ trigger.cluster.name }} is now {{ trigger.status }}"
+                    message: "Cluster {{ trigger.cluster.name }} is now {{ trigger.cluster.status }}"
 
                 triggers:
                   - id: cluster_ready
@@ -81,11 +85,11 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
 
     @Schema(
         title = "Region",
-        description = "Scaleway region hosting the cluster: fr-par, nl-ams, or pl-waw. Defaults to fr-par."
+        description = "Scaleway region hosting the resources: fr-par, nl-ams, or pl-waw. Defaults to fr-par."
     )
     @Builder.Default
     @PluginProperty(group = "connection")
-    protected Property<String> region = Property.ofValue("fr-par");
+    protected Property<String> region = Property.ofValue(ScalewayClient.DEFAULT_REGION);
 
     @Schema(
         title = "API endpoint",
@@ -100,13 +104,10 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "main")
     protected Property<String> clusterId;
 
-    @Schema(
-        title = "Target statuses",
-        description = "Cluster statuses that trigger an execution once reached, e.g. ready, error. Defaults to [\"ready\"]. Matching is case-insensitive."
-    )
+    @Schema(title = "Target statuses", description = "Cluster statuses that fire an execution when the cluster changes into them. Defaults to [READY].")
     @Builder.Default
     @PluginProperty(group = "main")
-    protected Property<List<String>> targetStatuses = Property.ofValue(List.of("ready"));
+    protected Property<@NotEmpty List<ClusterStatus>> targetStatuses = Property.ofValue(List.of(ClusterStatus.READY));
 
     @Schema(title = "Polling interval", description = "ISO-8601 duration between polls. Defaults to PT30S.")
     @Builder.Default
@@ -121,46 +122,50 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @Override
     public Optional<Execution> evaluate(ConditionContext conditionContext, TriggerContext context) throws Exception {
         var runContext = conditionContext.getRunContext();
-        var logger = runContext.logger();
 
         var rSecretKey = runContext.render(this.secretKey).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("secretKey is required to authenticate with the Scaleway API"));
-        var rRegion = runContext.render(this.region).as(String.class).orElse("fr-par");
-        var rClusterId = runContext.render(this.clusterId).as(String.class)
-            .orElseThrow(() -> new IllegalArgumentException("clusterId is required"));
-        var rTargetStatuses = Optional.ofNullable(runContext.render(this.targetStatuses).asList(String.class))
-            .filter(statuses -> !statuses.isEmpty())
-            .orElse(List.of("ready"));
-
+        var rRegion = runContext.render(this.region).as(String.class).orElse(ScalewayClient.DEFAULT_REGION);
         var rEndpoint = runContext.render(this.endpoint).as(String.class).orElse(ScalewayClient.DEFAULT_ENDPOINT);
-        var url = "%s/clusters/%s".formatted(ScalewayClient.k8sRegionalUrl(rEndpoint, rRegion), rClusterId);
-        var body = ScalewayClient.call(runContext, rSecretKey, "GET", url);
-        var cluster = ScalewayClient.readRequired(body, Cluster.class, "cluster '%s'".formatted(rClusterId));
+        var rClusterId = runContext.render(this.clusterId).as(String.class)
+            .orElseThrow(() -> new IllegalArgumentException("clusterId is required to watch a Kapsule cluster"));
+        var rTargetStatuses = Set.copyOf(runContext.render(this.targetStatuses).asList(ClusterStatus.class));
+
+        var cluster = fetchCluster(runContext, rSecretKey, rEndpoint, rRegion, rClusterId);
         var status = cluster.getStatus();
+        if (status == null) {
+            return Optional.empty();
+        }
 
         var kv = runContext.namespaceKv(context.getNamespace());
         var kvKey = watermarkKey(context.getFlowId(), context.getTriggerId(), rClusterId);
         var previousStatus = kv.getValue(kvKey).map(v -> String.valueOf(v.value())).orElse(null);
-
-        if (status != null) {
-            kv.put(kvKey, new KVValueAndMetadata(new KVMetadata((String) null, (Duration) null), status));
+        if (status.equalsIgnoreCase(previousStatus)) {
+            return Optional.empty();
         }
+        kv.put(kvKey, new KVValueAndMetadata(new KVMetadata(null, (Duration) null), status));
 
-        var matchesTarget = status != null && rTargetStatuses.stream().anyMatch(status::equalsIgnoreCase);
-        var statusChanged = previousStatus == null || !previousStatus.equalsIgnoreCase(status);
-
-        if (!matchesTarget || !statusChanged) {
+        var isTarget = rTargetStatuses.stream().anyMatch(target -> target.name().equalsIgnoreCase(status));
+        if (previousStatus == null || !isTarget) {
             return Optional.empty();
         }
 
-        logger.info("Kapsule cluster {} reached status '{}', triggering execution", rClusterId, status);
+        runContext.logger().info("Kapsule cluster {} changed from '{}' to '{}', triggering execution", rClusterId, previousStatus, status);
 
-        var output = Output.builder()
-            .status(status)
-            .cluster(cluster)
-            .build();
-
+        var output = Output.builder().cluster(cluster).build();
         return Optional.of(TriggerService.generateExecution(this, conditionContext, context, output));
+    }
+
+    private static Cluster fetchCluster(RunContext runContext, String rSecretKey, String rEndpoint, String rRegion, String rClusterId) throws Exception {
+        var path = "/clusters/%s".formatted(ScalewayClient.identifier(rClusterId, "clusterId"));
+        try (var client = ScalewayClient.kapsule(runContext, rSecretKey, rEndpoint, rRegion)) {
+            return client.request("GET", path, null, Cluster.class);
+        } catch (ScalewayApiException e) {
+            if (e.getStatusCode() == 404) {
+                return Cluster.builder().id(rClusterId).status("deleted").build();
+            }
+            throw e;
+        }
     }
 
     // Length-prefixed segments so ("ab", "c") and ("a", "bc") never produce the same key.
@@ -176,10 +181,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(title = "Cluster status", description = "The Kapsule cluster status that matched one of the configured targetStatuses and triggered this execution.")
-        private final String status;
-
-        @Schema(title = "Cluster", description = "Full Kapsule cluster details at the time the trigger fired.")
+        @Schema(title = "Cluster", description = "Kapsule cluster details when the trigger fired. Only id and status are set when the cluster was deleted.")
         private final Cluster cluster;
     }
 }

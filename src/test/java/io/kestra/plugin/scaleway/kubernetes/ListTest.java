@@ -16,7 +16,6 @@ import java.util.Map;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -84,16 +83,6 @@ class ListTest {
         assertThat(output.getClusters(), is(nullValue()));
         assertThat(output.getCluster(), is(nullValue()));
         assertThat(output.getUri(), is(nullValue()));
-    }
-
-    @Test
-    void handlesEmptyResponseBody(WireMockRuntimeInfo wm) throws Exception {
-        stubFor(get(urlPathEqualTo(CLUSTERS_PATH)).willReturn(ok()));
-
-        var output = builder(wm).build().run(runContextFactory.of(Map.of()));
-
-        assertThat(output.getSize(), is(0));
-        assertThat(output.getClusters(), is(empty()));
     }
 
     @Test

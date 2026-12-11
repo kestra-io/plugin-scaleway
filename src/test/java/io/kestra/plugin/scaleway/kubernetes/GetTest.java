@@ -6,6 +6,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -52,9 +53,9 @@ class GetTest {
             {"type":"not_found","message":"cluster not found"}
             """, 404)));
 
-        var ex = assertThrows(IllegalStateException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ScalewayApiException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
 
-        assertThat(ex.getMessage(), containsString("cluster not found"));
+        assertThat(ex.getMessage(), is("Scaleway API returned HTTP 404: [not_found] cluster not found. Check the resource ID and the region."));
     }
 
     @Test
@@ -63,7 +64,7 @@ class GetTest {
 
         var ex = assertThrows(IllegalStateException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
 
-        assertThat(ex.getMessage(), containsString("Empty response"));
+        assertThat(ex.getMessage(), is("Scaleway API returned an empty response for GET /clusters/c1, retry the task."));
     }
 
     private static Get task(WireMockRuntimeInfo wm) {

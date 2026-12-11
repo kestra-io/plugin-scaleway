@@ -7,6 +7,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.VoidOutput;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
@@ -71,8 +72,10 @@ public class Delete extends AbstractKapsule implements RunnableTask<VoidOutput> 
 
         logger.info("Deleting Kapsule cluster {} in region {} (withAdditionalResources={})", rClusterId, rRegion, rWithAdditionalResources);
 
-        var url = "%s/clusters/%s?with_additional_resources=%s".formatted(regionalUrl(runContext, rRegion), rClusterId, rWithAdditionalResources);
-        call(runContext, "DELETE", url);
+        try (var client = client(runContext, rRegion)) {
+            var path = "/clusters/%s?with_additional_resources=%s".formatted(ScalewayClient.identifier(rClusterId, "clusterId"), rWithAdditionalResources);
+            client.request("DELETE", path, null, Void.class);
+        }
 
         return null;
     }

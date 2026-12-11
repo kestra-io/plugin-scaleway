@@ -6,14 +6,15 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -41,7 +42,7 @@ class CreateTest {
             """)));
 
         var task = builder(wm)
-            .pools(Property.ofValue(List.of(Map.of("name", "default", "node_type", "DEV1-M", "size", 3))))
+            .pools(Property.ofValue(List.of(PoolSpec.builder().name("default").nodeType("DEV1-M").size(3).build())))
             .build();
 
         var cluster = task.run(runContextFactory.of(Map.of()));
@@ -50,8 +51,10 @@ class CreateTest {
         assertThat(cluster.getStatus(), is("creating"));
         verify(postRequestedFor(urlEqualTo(CLUSTERS_URL))
             .withHeader("X-Auth-Token", equalTo("test-secret-key"))
-            .withRequestBody(containing("\"name\":\"prod-cluster\""))
-            .withRequestBody(containing("\"node_type\":\"DEV1-M\"")));
+            .withRequestBody(equalToJson("""
+                {"project_id":"proj-1","name":"prod-cluster","version":"1.30.5","type":"kapsule","cni":"cilium",
+                 "pools":[{"name":"default","node_type":"DEV1-M","size":3}]}
+                """)));
     }
 
     @Test
@@ -74,7 +77,7 @@ class CreateTest {
 
         var task = builder(wm).kubernetesVersion(Property.ofValue("not-a-version")).build();
 
-        var ex = assertThrows(IllegalStateException.class, () -> task.run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ScalewayApiException.class, () -> task.run(runContextFactory.of(Map.of())));
 
         assertThat(ex.getMessage(), containsString("invalid Kubernetes version"));
     }
@@ -84,6 +87,7 @@ class CreateTest {
             .id(IdUtils.create())
             .secretKey(Property.ofValue("test-secret-key"))
             .endpoint(Property.ofValue(wm.getHttpBaseUrl()))
+            .projectId(Property.ofValue("proj-1"))
             .name(Property.ofValue("prod-cluster"))
             .kubernetesVersion(Property.ofValue("1.30.5"));
     }

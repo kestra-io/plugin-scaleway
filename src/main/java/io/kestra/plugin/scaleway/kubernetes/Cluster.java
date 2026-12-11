@@ -1,7 +1,6 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import io.kestra.core.models.tasks.Output;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -10,11 +9,10 @@ import lombok.extern.jackson.Jacksonized;
 import java.time.Instant;
 import java.util.List;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 @Jacksonized
 @Getter
-public class Cluster implements io.kestra.core.models.tasks.Output {
+public class Cluster implements Output {
 
     @Schema(title = "Cluster ID", description = "UUID assigned by Scaleway.")
     private final String id;
@@ -28,7 +26,8 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     @Schema(title = "Cluster type", description = "Scaleway cluster offer type, e.g. kapsule.")
     private final String type;
 
-    @Schema(title = "Cluster status", description = "One of creating, ready, updating, deleting, deleted, locked, pool_required, or error.")
+    // String rather than ClusterStatus: a status added by Scaleway later must not break deserialization.
+    @Schema(title = "Cluster status", description = "One of creating, ready, updating, deleting, deleted, locked, or pool_required.")
     private final String status;
 
     @Schema(title = "Kubernetes version")
@@ -38,7 +37,6 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     private final String region;
 
     @Schema(title = "Project ID", description = "Scaleway project ID owning the cluster.")
-    @JsonAlias("project_id")
     private final String projectId;
 
     @Schema(title = "CNI plugin", description = "Container Network Interface plugin used for pod networking.")
@@ -48,10 +46,8 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     private final List<String> tags;
 
     @Schema(title = "Creation timestamp", description = "Timestamp of when the cluster was created.")
-    @JsonAlias("created_at")
     private final Instant createdAt;
 
     @Schema(title = "Last update timestamp", description = "Timestamp of the last update to the cluster.")
-    @JsonAlias("updated_at")
     private final Instant updatedAt;
 }

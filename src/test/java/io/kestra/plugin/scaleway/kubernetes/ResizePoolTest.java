@@ -6,7 +6,9 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.core.utils.TestsUtils;
 import jakarta.inject.Inject;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -76,11 +78,13 @@ class ResizePoolTest {
 
     @Test
     void rejectsNegativeSize(WireMockRuntimeInfo wm) {
-        var task = builder(wm).size(Property.ofValue(-1)).build();
+        var task = builder(wm).type(ResizePool.class.getName()).size(Property.ofValue(-1)).build();
+        var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
 
-        var ex = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ConstraintViolationException.class, () -> task.run(runContext));
 
-        assertThat(ex.getMessage(), is("size must be 0 or more, got -1"));
+        assertThat(ex.getMessage(), containsString("size"));
+        assertThat(ex.getMessage(), containsString("greater than or equal to 0"));
         verify(0, anyRequestedFor(anyUrl()));
     }
 

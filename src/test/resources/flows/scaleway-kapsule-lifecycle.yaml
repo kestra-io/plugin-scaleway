@@ -10,6 +10,7 @@ tasks:
     type: io.kestra.plugin.scaleway.kubernetes.Create
     secretKey: test-secret-key
     endpoint: "{{ inputs.endpoint }}"
+    projectId: test-project
     name: qa-cluster
     kubernetesVersion: "1.31.2"
 

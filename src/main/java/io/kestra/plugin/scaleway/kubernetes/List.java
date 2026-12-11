@@ -1,7 +1,5 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -10,6 +8,7 @@ import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.FileSerde;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -20,6 +19,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.io.FileOutputStream;
 import java.net.URI;
+import java.util.ArrayList;
 
 // Named List to match Create/Get/Delete, so java.util.List is written fully qualified here.
 @SuperBuilder
@@ -29,7 +29,7 @@ import java.net.URI;
 @NoArgsConstructor
 @Schema(
     title = "List Scaleway Kubernetes Kapsule clusters",
-    description = "Lists Kapsule clusters in the configured region and project."
+    description = "Lists every Kapsule cluster in the configured region, optionally filtered by project."
 )
 @Plugin(
     examples = {
@@ -55,6 +55,9 @@ import java.net.URI;
 public class List extends AbstractKapsule implements RunnableTask<List.Output> {
     private static final int PAGE_SIZE = 100;
 
+    @Schema(title = "Project ID", description = "Only list clusters owned by this Scaleway project. Lists every cluster the secretKey can see when unset.")
+    @PluginProperty(group = "main")
+    private Property<String> projectId;
 
     @Schema(
         title = "How to fetch the results",
@@ -69,41 +72,40 @@ public class List extends AbstractKapsule implements RunnableTask<List.Output> {
         var logger = runContext.logger();
 
         var rRegion = rRegion(runContext);
-        var rProjectId = rProjectId(runContext);
+        var rProjectId = runContext.render(projectId).as(String.class).orElse(null);
         var rFetchType = runContext.render(fetchType).as(FetchType.class).orElse(FetchType.FETCH);
 
         logger.info("Listing Kapsule clusters in region {}", rRegion);
 
-        var clusters = fetchAll(runContext, rRegion, rProjectId);
+        java.util.List<Cluster> clusters;
+        try (var client = client(runContext, rRegion)) {
+            clusters = fetchAll(client, rProjectId);
+        }
 
         logger.info("Found {} Kapsule cluster(s)", clusters.size());
 
         var builder = Output.builder().size(clusters.size());
-
         switch (rFetchType) {
             case FETCH -> builder.clusters(clusters);
             case FETCH_ONE -> builder.cluster(clusters.isEmpty() ? null : clusters.getFirst());
             case STORE -> builder.uri(store(runContext, clusters));
             case NONE -> {
-                // only the size is returned
             }
         }
-
         return builder.build();
     }
 
-    private java.util.List<Cluster> fetchAll(RunContext runContext, String rRegion, String rProjectId) throws Exception {
-        var clusters = new java.util.ArrayList<Cluster>();
-        var projectFilter = rProjectId == null ? "" : "&project_id=%s".formatted(rProjectId);
+    private static java.util.List<Cluster> fetchAll(ScalewayClient client, String rProjectId) throws Exception {
+        var clusters = new ArrayList<Cluster>();
+        var projectFilter = rProjectId == null ? "" : "&project_id=%s".formatted(ScalewayClient.identifier(rProjectId, "projectId"));
 
         for (var page = 1; ; page++) {
-            var url = "%s/clusters?page=%d&page_size=%d%s".formatted(regionalUrl(runContext, rRegion), page, PAGE_SIZE, projectFilter);
-            var response = call(runContext, "GET", url);
-            var result = response.isBlank() ? new ClusterListResponse() : MAPPER.readValue(response, ClusterListResponse.class);
-            clusters.addAll(result.getClusters());
+            var path = "/clusters?page=%d&page_size=%d%s".formatted(page, PAGE_SIZE, projectFilter);
+            var result = client.request("GET", path, null, ClusterListResponse.class);
+            clusters.addAll(result.clusters());
 
-            var total = result.getTotalCount() == null ? clusters.size() : result.getTotalCount();
-            if (result.getClusters().isEmpty() || clusters.size() >= total) {
+            var total = result.totalCount() == null ? clusters.size() : result.totalCount();
+            if (result.clusters().isEmpty() || clusters.size() >= total) {
                 return clusters;
             }
         }
@@ -121,13 +123,10 @@ public class List extends AbstractKapsule implements RunnableTask<List.Output> {
         return runContext.storage().putFile(tempFile);
     }
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @lombok.Data
-    static class ClusterListResponse {
-        private java.util.List<Cluster> clusters = java.util.List.of();
-
-        @JsonProperty("total_count")
-        private Integer totalCount;
+    private record ClusterListResponse(java.util.List<Cluster> clusters, Integer totalCount) {
+        ClusterListResponse {
+            clusters = clusters == null ? java.util.List.of() : clusters;
+        }
     }
 
     @Builder

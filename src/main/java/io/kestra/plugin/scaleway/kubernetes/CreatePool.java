@@ -8,6 +8,7 @@ import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -15,8 +16,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-
-import java.util.LinkedHashMap;
 
 @SuperBuilder
 @ToString
@@ -72,15 +71,15 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
     @Schema(title = "Pool size", description = "Number of nodes to create in the pool, 0 or more.")
     @NotNull
     @PluginProperty(group = "main")
-    private Property<Integer> size;
+    private Property<@Min(0) Integer> size;
 
     @Schema(title = "Minimum size", description = "Lower bound used by the autoscaler when autoscaling is enabled, 0 or more.")
     @PluginProperty(group = "advanced")
-    private Property<Integer> minSize;
+    private Property<@Min(0) Integer> minSize;
 
     @Schema(title = "Maximum size", description = "Upper bound used by the autoscaler when autoscaling is enabled, 0 or more.")
     @PluginProperty(group = "advanced")
-    private Property<Integer> maxSize;
+    private Property<@Min(0) Integer> maxSize;
 
     @Schema(title = "Autoscaling enabled", description = "Whether the pool automatically scales between minSize and maxSize. Defaults to false.")
     @Builder.Default
@@ -101,36 +100,24 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
             .orElseThrow(() -> new IllegalArgumentException("clusterId is required to create a node pool"));
         var rName = runContext.render(name).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("name is required to create a node pool"));
-        var rNodeType = runContext.render(nodeType).as(String.class)
-            .orElseThrow(() -> new IllegalArgumentException("nodeType is required to create a node pool"));
-        var rSize = runContext.render(size).as(Integer.class)
-            .orElseThrow(() -> new IllegalArgumentException("size is required to create a node pool"));
-        var rMinSize = runContext.render(minSize).as(Integer.class).orElse(null);
-        var rMaxSize = runContext.render(maxSize).as(Integer.class).orElse(null);
-        requireNonNegative(rSize, "size");
-        requireNonNegative(rMinSize, "minSize");
-        requireNonNegative(rMaxSize, "maxSize");
-        var rAutoscaling = runContext.render(autoscaling).as(Boolean.class).orElse(false);
-        var rAutohealing = runContext.render(autohealing).as(Boolean.class).orElse(true);
 
-        var body = new LinkedHashMap<String, Object>();
-        body.put("name", rName);
-        body.put("node_type", rNodeType);
-        body.put("size", rSize);
-        body.put("autoscaling", rAutoscaling);
-        body.put("autohealing", rAutohealing);
-        if (rMinSize != null) {
-            body.put("min_size", rMinSize);
-        }
-        if (rMaxSize != null) {
-            body.put("max_size", rMaxSize);
-        }
+        var spec = PoolSpec.builder()
+            .name(rName)
+            .nodeType(runContext.render(nodeType).as(String.class)
+                .orElseThrow(() -> new IllegalArgumentException("nodeType is required to create a node pool")))
+            .size(runContext.render(size).as(Integer.class)
+                .orElseThrow(() -> new IllegalArgumentException("size is required to create a node pool")))
+            .minSize(runContext.render(minSize).as(Integer.class).orElse(null))
+            .maxSize(runContext.render(maxSize).as(Integer.class).orElse(null))
+            .autoscaling(runContext.render(autoscaling).as(Boolean.class).orElse(false))
+            .autohealing(runContext.render(autohealing).as(Boolean.class).orElse(true))
+            .build();
 
         logger.info("Creating node pool '{}' on Kapsule cluster {}", rName, rClusterId);
 
-        var url = "%s/clusters/%s/pools".formatted(regionalUrl(runContext, rRegion), rClusterId);
-        var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
-
-        return ScalewayClient.readRequired(response, Pool.class, "created pool '%s'".formatted(rName));
+        try (var client = client(runContext, rRegion)) {
+            var path = "/clusters/%s/pools".formatted(ScalewayClient.identifier(rClusterId, "clusterId"));
+            return client.request("POST", path, spec, Pool.class);
+        }
     }
 }

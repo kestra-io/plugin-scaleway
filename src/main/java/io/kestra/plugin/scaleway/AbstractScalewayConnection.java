@@ -1,6 +1,5 @@
 package io.kestra.plugin.scaleway;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
@@ -37,7 +36,7 @@ public abstract class AbstractScalewayConnection extends Task {
     )
     @Builder.Default
     @PluginProperty(group = "connection")
-    protected Property<String> region = Property.ofValue("fr-par");
+    protected Property<String> region = Property.ofValue(ScalewayClient.DEFAULT_REGION);
 
     @Schema(
         title = "API endpoint",
@@ -47,37 +46,16 @@ public abstract class AbstractScalewayConnection extends Task {
     @PluginProperty(group = "connection")
     protected Property<String> endpoint = Property.ofValue(ScalewayClient.DEFAULT_ENDPOINT);
 
-    @Schema(
-        title = "Project ID",
-        description = "Scaleway project ID owning the resources. Required when the API key is not scoped to a single project."
-    )
-    @PluginProperty(group = "connection")
-    protected Property<String> projectId;
-
-    protected static final ObjectMapper MAPPER = ScalewayClient.MAPPER;
-
     protected String rSecretKey(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(secretKey).as(String.class)
             .orElseThrow(() -> new IllegalArgumentException("secretKey is required to authenticate with the Scaleway API"));
     }
 
     protected String rRegion(RunContext runContext) throws IllegalVariableEvaluationException {
-        return runContext.render(region).as(String.class).orElse("fr-par");
+        return runContext.render(region).as(String.class).orElse(ScalewayClient.DEFAULT_REGION);
     }
 
     protected String rEndpoint(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(endpoint).as(String.class).orElse(ScalewayClient.DEFAULT_ENDPOINT);
-    }
-
-    protected String rProjectId(RunContext runContext) throws IllegalVariableEvaluationException {
-        return runContext.render(projectId).as(String.class).orElse(null);
-    }
-
-    protected String call(RunContext runContext, String method, String url) throws Exception {
-        return ScalewayClient.call(runContext, rSecretKey(runContext), method, url);
-    }
-
-    protected String call(RunContext runContext, String method, String url, String jsonBody) throws Exception {
-        return ScalewayClient.call(runContext, rSecretKey(runContext), method, url, jsonBody);
     }
 }

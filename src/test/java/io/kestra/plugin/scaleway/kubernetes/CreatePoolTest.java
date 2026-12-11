@@ -6,6 +6,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -75,7 +76,7 @@ class CreatePoolTest {
 
         var task = builder(wm).nodeType(Property.ofValue("NOT-A-TYPE")).build();
 
-        var ex = assertThrows(IllegalStateException.class, () -> task.run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ScalewayApiException.class, () -> task.run(runContextFactory.of(Map.of())));
 
         assertThat(ex.getMessage(), containsString("unknown node type"));
     }

@@ -63,9 +63,8 @@ public class Get extends AbstractKapsule implements RunnableTask<Cluster> {
 
         logger.info("Fetching Kapsule cluster {} in region {}", rClusterId, rRegion);
 
-        var url = "%s/clusters/%s".formatted(regionalUrl(runContext, rRegion), rClusterId);
-        var response = call(runContext, "GET", url);
-
-        return ScalewayClient.readRequired(response, Cluster.class, "cluster '%s'".formatted(rClusterId));
+        try (var client = client(runContext, rRegion)) {
+            return client.request("GET", "/clusters/%s".formatted(ScalewayClient.identifier(rClusterId, "clusterId")), null, Cluster.class);
+        }
     }
 }

@@ -6,11 +6,14 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
@@ -67,9 +70,24 @@ class DeleteTest {
             {"type":"permission_denied","message":"insufficient permissions"}
             """, 403)));
 
-        var ex = assertThrows(IllegalStateException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ScalewayApiException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
 
         assertThat(ex.getMessage(), containsString("insufficient permissions"));
+    }
+
+    @Test
+    void rejectsClusterIdThatWouldRewriteThePath(WireMockRuntimeInfo wm) {
+        var task = Delete.builder()
+            .id(IdUtils.create())
+            .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(wm.getHttpBaseUrl()))
+            .clusterId(Property.ofValue("../../../../iam/v1alpha1/api-keys/k1"))
+            .build();
+
+        var ex = assertThrows(IllegalArgumentException.class, () -> task.run(runContextFactory.of(Map.of())));
+
+        assertThat(ex.getMessage(), containsString("clusterId must contain only letters, digits and hyphens"));
+        verify(0, anyRequestedFor(anyUrl()));
     }
 
     private static Delete task(WireMockRuntimeInfo wm) {

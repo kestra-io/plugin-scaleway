@@ -6,6 +6,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.plugin.scaleway.ScalewayApiException;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +49,7 @@ class DeletePoolTest {
             {"type":"not_found","message":"pool not found"}
             """, 404)));
 
-        var ex = assertThrows(IllegalStateException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
+        var ex = assertThrows(ScalewayApiException.class, () -> task(wm).run(runContextFactory.of(Map.of())));
 
         assertThat(ex.getMessage(), containsString("pool not found"));
     }

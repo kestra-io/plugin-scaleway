@@ -1,6 +1,8 @@
 package io.kestra.plugin.scaleway;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.http.client.HttpClientResponseException;
@@ -9,102 +11,126 @@ import io.kestra.core.http.client.configurations.TimeoutConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
+import jakarta.annotation.Nullable;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.regex.Pattern;
 
-// Static so Trigger, which cannot extend a Task base class, shares the same HTTP and error handling.
-public final class ScalewayClient {
-
+// Shared by tasks and the Trigger, which cannot extend a Task base class. Open one per run and close it.
+public final class ScalewayClient implements AutoCloseable {
     public static final String DEFAULT_ENDPOINT = "https://api.scaleway.com";
+    public static final String DEFAULT_REGION = "fr-par";
 
-    public static final ObjectMapper MAPPER = JacksonMapper.ofJson();
+    // The Scaleway API speaks snake_case. Outputs stay camelCase since Kestra serializes them with its own mapper.
+    public static final ObjectMapper MAPPER = JacksonMapper.ofJson(false).copy()
+        .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
 
-    private ScalewayClient() {
+    // Scaleway IDs and regions only use these characters. Anything else could rewrite the request path.
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9-]+");
+    private static final int MAX_ERROR_BODY_LENGTH = 500;
+    private static final HttpConfiguration HTTP_CONFIGURATION = HttpConfiguration.builder()
+        .timeout(TimeoutConfiguration.builder()
+            .connectTimeout(Property.ofValue(Duration.ofSeconds(30)))
+            .readIdleTimeout(Property.ofValue(Duration.ofSeconds(60)))
+            .build())
+        .build();
+
+    private final HttpClient http;
+    private final String secretKey;
+    private final String baseUrl;
+
+    private ScalewayClient(RunContext runContext, String secretKey, String baseUrl) throws IllegalVariableEvaluationException {
+        this.http = new HttpClient(runContext, HTTP_CONFIGURATION);
+        this.secretKey = secretKey;
+        this.baseUrl = baseUrl;
     }
 
-    public static String k8sRegionalUrl(String rEndpoint, String rRegion) {
-        return "%s/k8s/v1/regions/%s".formatted(rEndpoint.replaceAll("/+$", ""), rRegion);
+    public static ScalewayClient kapsule(RunContext runContext, String rSecretKey, String rEndpoint, String rRegion) throws IllegalVariableEvaluationException {
+        var baseUrl = "%s/k8s/v1/regions/%s".formatted(rEndpoint.replaceAll("/+$", ""), identifier(rRegion, "region"));
+        return new ScalewayClient(runContext, rSecretKey, baseUrl);
     }
 
-    public static HttpConfiguration httpConfiguration() {
-        return HttpConfiguration.builder()
-            .timeout(TimeoutConfiguration.builder()
-                .connectTimeout(Property.ofValue(Duration.ofSeconds(30)))
-                .readIdleTimeout(Property.ofValue(Duration.ofSeconds(60)))
-                .build())
-            .build();
-    }
-
-    public static <T> T readRequired(String body, Class<T> type, String resourceDescription) throws java.io.IOException {
-        if (body == null || body.isBlank()) {
-            throw new IllegalStateException("Empty response from Scaleway API while fetching %s".formatted(resourceDescription));
+    public static String identifier(String value, String name) {
+        if (!IDENTIFIER.matcher(value).matches()) {
+            throw new IllegalArgumentException("%s must contain only letters, digits and hyphens, got '%s'.".formatted(name, value));
         }
-        return MAPPER.readValue(body, type);
+        return value;
     }
 
-    public static String call(RunContext runContext, String secretKey, String method, String url) throws Exception {
-        return call(runContext, secretKey, method, url, null);
-    }
-
-    public static String call(RunContext runContext, String secretKey, String method, String url, String jsonBody) throws Exception {
-        try (var client = new HttpClient(runContext, httpConfiguration())) {
-            var requestBuilder = HttpRequest.builder()
-                .addHeader("X-Auth-Token", secretKey)
-                .addHeader("Accept", "application/json")
-                .uri(URI.create(url))
-                .method(method);
-
-            if (jsonBody != null) {
-                requestBuilder.addHeader("Content-Type", "application/json")
-                    .body(HttpRequest.StringRequestBody.builder()
-                        .content(jsonBody)
-                        .contentType("application/json")
-                        .build());
-            }
-
-            try {
-                var response = client.request(requestBuilder.build(), String.class);
-                return response.getBody() != null ? response.getBody() : "";
-            } catch (HttpClientResponseException e) {
-                throw parseAndThrowError(e);
-            }
+    // Returns null for Void.class. Throws ScalewayApiException on a non-2xx status, IllegalStateException on an empty body.
+    public <T> T request(String method, String path, @Nullable Object body, Class<T> type) throws Exception {
+        var builder = HttpRequest.builder()
+            .addHeader("X-Auth-Token", secretKey)
+            .addHeader("Accept", "application/json")
+            .uri(URI.create("%s%s".formatted(baseUrl, path)))
+            .method(method);
+        if (body != null) {
+            builder.body(HttpRequest.StringRequestBody.builder()
+                .content(MAPPER.writeValueAsString(body))
+                .contentType("application/json")
+                .build());
         }
+
+        String response;
+        try {
+            response = http.request(builder.build(), String.class).getBody();
+        } catch (HttpClientResponseException e) {
+            throw toApiException(e);
+        }
+
+        if (type == Void.class) {
+            return null;
+        }
+        if (response == null || response.isBlank()) {
+            throw new IllegalStateException("Scaleway API returned an empty response for %s %s, retry the task.".formatted(method, path));
+        }
+        return MAPPER.readValue(response, type);
     }
 
-    private static RuntimeException parseAndThrowError(HttpClientResponseException e) {
+    @Override
+    public void close() throws IOException {
+        http.close();
+    }
+
+    private static ScalewayApiException toApiException(HttpClientResponseException e) {
         var status = e.getResponse() != null ? e.getResponse().getStatus().getCode() : 0;
-        var body = responseBodyAsString(e);
-        var message = body;
+        var body = responseBody(e);
+        var message = body.length() > MAX_ERROR_BODY_LENGTH ? "%s...".formatted(body.substring(0, MAX_ERROR_BODY_LENGTH)) : body;
 
         try {
             var json = MAPPER.readTree(body);
             var apiMessage = json.path("message").asText(null);
             if (apiMessage != null) {
-                var type = json.path("type").asText(null);
-                message = (type != null && !type.isBlank()) ? "[%s] %s".formatted(type, apiMessage) : apiMessage;
+                var errorType = json.path("type").asText("");
+                message = errorType.isBlank() ? apiMessage : "[%s] %s".formatted(errorType, apiMessage);
             }
-        } catch (Exception ignored) {
-            // response body is not JSON, fall back to the raw body
+        } catch (IOException ignored) {
+            // not JSON, keep the truncated raw body
         }
 
-        return new IllegalStateException(
-            "Scaleway API returned HTTP %d: %s - check your secretKey, region and resource identifiers".formatted(status, message)
-        );
+        return new ScalewayApiException(status, "Scaleway API returned HTTP %d: %s. %s".formatted(status, message, hint(status)));
     }
 
-    private static String responseBodyAsString(HttpClientResponseException e) {
+    private static String hint(int status) {
+        return switch (status) {
+            case 401, 403 -> "Check the secretKey and its IAM permissions.";
+            case 404 -> "Check the resource ID and the region.";
+            case 409, 412 -> "The resource is busy or in an incompatible state, retry once it is ready.";
+            case 429 -> "Rate limit reached, retry later.";
+            default -> status >= 500 ? "Scaleway is unavailable, retry later." : "Check the task properties.";
+        };
+    }
+
+    private static String responseBody(HttpClientResponseException e) {
         var body = e.getResponse() != null ? e.getResponse().getBody() : null;
-        if (body == null) {
-            return "";
-        }
-        if (body instanceof String s) {
-            return s;
-        }
-        if (body instanceof byte[] b) {
-            return new String(b, StandardCharsets.UTF_8);
-        }
-        return body.toString();
+        return switch (body) {
+            case null -> "";
+            case String s -> s;
+            case byte[] b -> new String(b, StandardCharsets.UTF_8);
+            default -> body.toString();
+        };
     }
 }

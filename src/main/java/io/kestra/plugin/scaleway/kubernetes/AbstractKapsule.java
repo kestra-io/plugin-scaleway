@@ -17,14 +17,7 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 public abstract class AbstractKapsule extends AbstractScalewayConnection {
 
-    // @Min cannot validate a Property<Integer> on Kestra 1.3, so bounds are checked after rendering.
-    protected static void requireNonNegative(Integer value, String name) {
-        if (value != null && value < 0) {
-            throw new IllegalArgumentException("%s must be 0 or more, got %d".formatted(name, value));
-        }
-    }
-
-    protected String regionalUrl(RunContext runContext, String rRegion) throws IllegalVariableEvaluationException {
-        return ScalewayClient.k8sRegionalUrl(rEndpoint(runContext), rRegion);
+    protected ScalewayClient client(RunContext runContext, String rRegion) throws IllegalVariableEvaluationException {
+        return ScalewayClient.kapsule(runContext, rSecretKey(runContext), rEndpoint(runContext), rRegion);
     }
 }

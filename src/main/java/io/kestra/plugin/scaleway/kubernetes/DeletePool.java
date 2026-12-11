@@ -7,6 +7,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.VoidOutput;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scaleway.ScalewayClient;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.EqualsAndHashCode;
@@ -60,8 +61,9 @@ public class DeletePool extends AbstractKapsule implements RunnableTask<VoidOutp
 
         logger.info("Deleting node pool {} in region {}", rPoolId, rRegion);
 
-        var url = "%s/pools/%s".formatted(regionalUrl(runContext, rRegion), rPoolId);
-        call(runContext, "DELETE", url);
+        try (var client = client(runContext, rRegion)) {
+            client.request("DELETE", "/pools/%s".formatted(ScalewayClient.identifier(rPoolId, "poolId")), null, Void.class);
+        }
 
         return null;
     }

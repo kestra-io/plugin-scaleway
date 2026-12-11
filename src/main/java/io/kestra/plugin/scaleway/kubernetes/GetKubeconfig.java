@@ -1,6 +1,5 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -18,7 +17,6 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
 
@@ -71,27 +69,30 @@ public class GetKubeconfig extends AbstractKapsule implements RunnableTask<GetKu
 
         logger.info("Fetching kubeconfig for Kapsule cluster {} in region {}", rClusterId, rRegion);
 
-        var url = "%s/clusters/%s/kubeconfig".formatted(regionalUrl(runContext, rRegion), rClusterId);
-        var response = call(runContext, "GET", url);
-        var kubeconfig = ScalewayClient.readRequired(response, KubeconfigResponse.class, "kubeconfig for cluster '%s'".formatted(rClusterId));
+        KubeconfigResponse kubeconfig;
+        try (var client = client(runContext, rRegion)) {
+            var path = "/clusters/%s/kubeconfig".formatted(ScalewayClient.identifier(rClusterId, "clusterId"));
+            kubeconfig = client.request("GET", path, null, KubeconfigResponse.class);
+        }
 
-        if (kubeconfig.getContent() == null || kubeconfig.getContent().isBlank()) {
+        if (kubeconfig.content() == null || kubeconfig.content().isBlank()) {
             throw new IllegalStateException("Empty kubeconfig content returned by the Scaleway API for cluster '%s'".formatted(rClusterId));
         }
 
-        var decoded = new String(Base64.getDecoder().decode(kubeconfig.getContent()), StandardCharsets.UTF_8);
+        byte[] decoded;
+        try {
+            decoded = Base64.getDecoder().decode(kubeconfig.content());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Kubeconfig content for cluster '%s' is not valid base64, retry once the cluster is ready.".formatted(rClusterId), e);
+        }
 
-        var tempFile = runContext.workingDir().createTempFile(".yaml").toFile();
-        Files.writeString(tempFile.toPath(), decoded, StandardCharsets.UTF_8);
-        var uri = runContext.storage().putFile(tempFile);
+        var tempFile = runContext.workingDir().createTempFile(".yaml");
+        Files.write(tempFile, decoded);
 
-        return Output.builder().uri(uri).build();
+        return Output.builder().uri(runContext.storage().putFile(tempFile.toFile())).build();
     }
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    @lombok.Data
-    static class KubeconfigResponse {
-        private String content;
+    private record KubeconfigResponse(String content) {
     }
 
     @Builder
