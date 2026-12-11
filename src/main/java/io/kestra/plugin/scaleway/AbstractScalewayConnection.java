@@ -15,11 +15,6 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Base class for Scaleway task connection properties, shared by every Kestra Scaleway task.
- * Only holds the pieces common to any Scaleway API call (auth, region, project); resource-specific
- * base URLs live in per-service abstract classes such as {@code AbstractKapsule}.
- */
 @SuperBuilder
 @ToString
 @EqualsAndHashCode

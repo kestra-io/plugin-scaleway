@@ -9,10 +9,6 @@ import lombok.extern.jackson.Jacksonized;
 
 import java.util.List;
 
-/**
- * Shared shape for the Scaleway Kapsule cluster resource, returned by Create, Get and List,
- * and used as the Trigger output when a cluster reaches a watched status.
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 @Jacksonized

@@ -29,11 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * A Task and a Trigger for the same service cannot share a superclass ({@code AbstractTrigger} isn't a
- * {@code Task}), so the connection properties below are redeclared from {@code AbstractScalewayConnection}.
- * Keep them in lockstep with that class: same validation, defaults, and secret annotations.
- */
+// Connection properties duplicate AbstractScalewayConnection (a trigger cannot extend Task): keep them in lockstep.
 @SuperBuilder
 @ToString
 @EqualsAndHashCode
@@ -137,9 +133,9 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .orElse(List.of("ready"));
 
         var rEndpoint = runContext.render(this.endpoint).as(String.class).orElse(ScalewayHttp.DEFAULT_ENDPOINT);
-        var url = ScalewayHttp.k8sRegionalUrl(rEndpoint, rRegion) + "/clusters/" + rClusterId;
+        var url = "%s/clusters/%s".formatted(ScalewayHttp.k8sRegionalUrl(rEndpoint, rRegion), rClusterId);
         var body = ScalewayHttp.call(runContext, rSecretKey, "GET", url);
-        var cluster = ScalewayHttp.readRequired(body, Cluster.class, "cluster '" + rClusterId + "'");
+        var cluster = ScalewayHttp.readRequired(body, Cluster.class, "cluster '%s'".formatted(rClusterId));
         var status = cluster.getStatus();
 
         var kv = runContext.namespaceKv(context.getNamespace());
@@ -167,17 +163,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         return Optional.of(TriggerService.generateExecution(this, conditionContext, context, output));
     }
 
-    /**
-     * Builds a KV key from length-prefixed segments so that e.g. ("ab", "c") and ("a", "bc") can never
-     * collide onto the same key once concatenated.
-     */
+    // Length-prefixed segments so ("ab", "c") and ("a", "bc") never produce the same key.
     private static String watermarkKey(String flowId, String triggerId, String clusterId) {
-        return "scw_kapsule_status_" + segment(flowId) + segment(triggerId) + segment(clusterId);
+        return "scw_kapsule_status_%s%s%s".formatted(segment(flowId), segment(triggerId), segment(clusterId));
     }
 
     private static String segment(String value) {
         var normalized = Objects.requireNonNullElse(value, "");
-        return normalized.length() + "_" + normalized + "_";
+        return "%d_%s_".formatted(normalized.length(), normalized);
     }
 
     @Builder

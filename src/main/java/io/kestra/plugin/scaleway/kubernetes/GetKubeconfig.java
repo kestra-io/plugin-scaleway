@@ -79,17 +79,17 @@ public class GetKubeconfig extends AbstractKapsule implements RunnableTask<GetKu
         var rFetchType = runContext.render(fetchType).as(FetchType.class).orElse(FetchType.STORE);
 
         if (rFetchType != FetchType.STORE && rFetchType != FetchType.NONE) {
-            throw new IllegalArgumentException("fetchType must be STORE or NONE for GetKubeconfig, got " + rFetchType);
+            throw new IllegalArgumentException("fetchType must be STORE or NONE for GetKubeconfig, got %s".formatted(rFetchType));
         }
 
         logger.info("Fetching kubeconfig for Kapsule cluster {} in region {}", rClusterId, rRegion);
 
-        var url = regionalUrl(runContext, rRegion) + "/clusters/" + rClusterId + "/kubeconfig";
+        var url = "%s/clusters/%s/kubeconfig".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "GET", url);
-        var kubeconfig = readJson(response, KubeconfigResponse.class, "kubeconfig for cluster '" + rClusterId + "'");
+        var kubeconfig = readJson(response, KubeconfigResponse.class, "kubeconfig for cluster '%s'".formatted(rClusterId));
 
         if (kubeconfig.getContent() == null || kubeconfig.getContent().isBlank()) {
-            throw new IllegalStateException("Empty kubeconfig content returned by the Scaleway API for cluster '" + rClusterId + "'");
+            throw new IllegalStateException("Empty kubeconfig content returned by the Scaleway API for cluster '%s'".formatted(rClusterId));
         }
 
         var decoded = new String(Base64.getDecoder().decode(kubeconfig.getContent()), StandardCharsets.UTF_8);

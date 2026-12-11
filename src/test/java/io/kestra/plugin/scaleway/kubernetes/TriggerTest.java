@@ -28,17 +28,7 @@ class TriggerTest {
 
     private MockScalewayServer mock;
 
-    /*
-     * The trigger's watermark key is derived from flowId/triggerId/clusterId and persisted in the
-     * namespace KV store, which is backed by local file storage (see test application.yml) living
-     * outside build/, so it survives `gradle clean` and separate test JVMs. flowId is deterministic
-     * across runs (TestsUtils.mockTrigger derives it from the test method name), and KVStore#delete()/
-     * listAll() cannot be used to pre-clean it: both route through the metadata repository, which is
-     * memory-backed and therefore empty on a fresh JVM, so they silently no-op on a key they don't know
-     * about even though the physical file is still on disk. A random clusterId per test guarantees the
-     * watermark key can never collide with anything a previous run left behind, without needing to
-     * reach into storage internals or touch the trigger's production dedup behavior.
-     */
+    // Random per test: the KV watermark persists on disk across runs and cannot be pre-cleaned.
     private String clusterId;
 
     @BeforeEach
@@ -71,7 +61,7 @@ class TriggerTest {
 
     @Test
     void firesWhenClusterReachesTargetStatus() throws Exception {
-        mock.respondWith(200, "{\"id\":\"" + clusterId + "\",\"name\":\"prod\",\"status\":\"ready\"}");
+        mock.respondWith(200, "{\"id\":\"%s\",\"name\":\"prod\",\"status\":\"ready\"}".formatted(clusterId));
 
         var trigger = buildTrigger();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
@@ -81,12 +71,12 @@ class TriggerTest {
         assertThat(execution.isPresent(), is(true));
         assertThat(execution.get().getTrigger().getVariables().get("status"), is("ready"));
         assertThat(mock.requests(), org.hamcrest.Matchers.hasSize(1));
-        assertThat(mock.requests().getFirst().path(), is("/k8s/v1/regions/fr-par/clusters/" + clusterId));
+        assertThat(mock.requests().getFirst().path(), is("/k8s/v1/regions/fr-par/clusters/%s".formatted(clusterId)));
     }
 
     @Test
     void doesNotRefireWhileStatusStaysTheSame() throws Exception {
-        mock.respondWith(200, "{\"id\":\"" + clusterId + "\",\"name\":\"prod\",\"status\":\"ready\"}");
+        mock.respondWith(200, "{\"id\":\"%s\",\"name\":\"prod\",\"status\":\"ready\"}".formatted(clusterId));
 
         var trigger = buildTrigger();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
@@ -101,7 +91,7 @@ class TriggerTest {
 
     @Test
     void doesNotFireWhenStatusDoesNotMatchTarget() throws Exception {
-        mock.respondWith(200, "{\"id\":\"" + clusterId + "\",\"name\":\"prod\",\"status\":\"creating\"}");
+        mock.respondWith(200, "{\"id\":\"%s\",\"name\":\"prod\",\"status\":\"creating\"}".formatted(clusterId));
 
         var trigger = buildTrigger();
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
@@ -117,11 +107,11 @@ class TriggerTest {
         var context = TestsUtils.mockTrigger(runContextFactory, trigger);
         var polling = (PollingTriggerInterface) trigger;
 
-        mock.respondWith(200, "{\"id\":\"" + clusterId + "\",\"status\":\"ready\"}");
+        mock.respondWith(200, "{\"id\":\"%s\",\"status\":\"ready\"}".formatted(clusterId));
         var first = polling.evaluate(context.getKey(), context.getValue());
         assertThat(first.isPresent(), is(true));
 
-        mock.respondWith(200, "{\"id\":\"" + clusterId + "\",\"status\":\"error\"}");
+        mock.respondWith(200, "{\"id\":\"%s\",\"status\":\"error\"}".formatted(clusterId));
         var second = polling.evaluate(context.getKey(), context.getValue());
         assertThat(second.isPresent(), is(true));
         assertThat(second.get().getTrigger().getVariables().get("status"), is("error"));

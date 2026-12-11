@@ -12,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -97,8 +95,8 @@ class ListTest {
 
         assertThat(output.getUri(), is(notNullValue()));
 
-        try (var reader = new InputStreamReader(runContext.storage().getFile(output.getUri()), StandardCharsets.UTF_8)) {
-            var stored = FileSerde.readAll(reader, Cluster.class).collectList().block();
+        try (var stream = runContext.storage().getFile(output.getUri())) {
+            var stored = FileSerde.readAll(stream, Cluster.class).collectList().block();
             assertThat(stored, hasSize(2));
             assertThat(stored.getFirst().getId(), is("c1"));
         }

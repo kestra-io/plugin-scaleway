@@ -60,7 +60,7 @@ public class DeletePool extends AbstractKapsule implements RunnableTask<VoidOutp
 
         logger.info("Deleting node pool {} in region {}", rPoolId, rRegion);
 
-        var url = regionalUrl(runContext, rRegion) + "/pools/" + rPoolId;
+        var url = "%s/pools/%s".formatted(regionalUrl(runContext, rRegion), rPoolId);
         call(runContext, "DELETE", url);
 
         return null;

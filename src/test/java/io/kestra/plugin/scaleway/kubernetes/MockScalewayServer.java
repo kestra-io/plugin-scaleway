@@ -10,10 +10,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 
-/**
- * Minimal JDK-only HTTP mock server for Scaleway API unit tests, so the test suite stays fully offline
- * without pulling in a new mocking dependency (com.sun.net.httpserver is already on the JDK classpath).
- */
 final class MockScalewayServer implements AutoCloseable {
 
     record Recorded(String method, String path, String authHeader, String contentType, String body) {
@@ -37,7 +33,7 @@ final class MockScalewayServer implements AutoCloseable {
     }
 
     String baseUrl() {
-        return "http://localhost:" + server.getAddress().getPort();
+        return "http://localhost:%d".formatted(server.getAddress().getPort());
     }
 
     List<Recorded> requests() {

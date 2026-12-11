@@ -62,9 +62,9 @@ public class Get extends AbstractKapsule implements RunnableTask<Cluster> {
 
         logger.info("Fetching Kapsule cluster {} in region {}", rClusterId, rRegion);
 
-        var url = regionalUrl(runContext, rRegion) + "/clusters/" + rClusterId;
+        var url = "%s/clusters/%s".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "GET", url);
 
-        return readJson(response, Cluster.class, "cluster '" + rClusterId + "'");
+        return readJson(response, Cluster.class, "cluster '%s'".formatted(rClusterId));
     }
 }

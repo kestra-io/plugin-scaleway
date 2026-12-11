@@ -42,7 +42,7 @@ class GetKubeconfigTest {
 
     private void respondWithEncodedKubeconfig() {
         var encoded = Base64.getEncoder().encodeToString(KUBECONFIG_YAML.getBytes(StandardCharsets.UTF_8));
-        mock.respondWith(200, "{\"name\":\"prod\",\"content\":\"" + encoded + "\",\"kind\":\"kubeconfig\",\"region\":\"fr-par\"}");
+        mock.respondWith(200, "{\"name\":\"prod\",\"content\":\"%s\",\"kind\":\"kubeconfig\",\"region\":\"fr-par\"}".formatted(encoded));
     }
 
     @Test

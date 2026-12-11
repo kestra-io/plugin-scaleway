@@ -129,9 +129,9 @@ public class Create extends AbstractKapsule implements RunnableTask<Cluster> {
 
         logger.info("Creating Kapsule cluster '{}' in region {}", rName, rRegion);
 
-        var url = regionalUrl(runContext, rRegion) + "/clusters";
+        var url = "%s/clusters".formatted(regionalUrl(runContext, rRegion));
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
-        var cluster = readJson(response, Cluster.class, "created cluster '" + rName + "'");
+        var cluster = readJson(response, Cluster.class, "created cluster '%s'".formatted(rName));
 
         logger.info("Created Kapsule cluster {} ({})", cluster.getName(), cluster.getId());
 

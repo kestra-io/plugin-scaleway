@@ -95,9 +95,9 @@ public class ResizePool extends AbstractKapsule implements RunnableTask<Pool> {
 
         logger.info("Resizing node pool {} in region {}", rPoolId, rRegion);
 
-        var url = regionalUrl(runContext, rRegion) + "/pools/" + rPoolId;
+        var url = "%s/pools/%s".formatted(regionalUrl(runContext, rRegion), rPoolId);
         var response = call(runContext, "PATCH", url, MAPPER.writeValueAsString(body));
 
-        return readJson(response, Pool.class, "pool '" + rPoolId + "'");
+        return readJson(response, Pool.class, "pool '%s'".formatted(rPoolId));
     }
 }

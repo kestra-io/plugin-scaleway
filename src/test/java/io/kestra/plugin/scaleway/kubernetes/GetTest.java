@@ -58,7 +58,7 @@ class GetTest {
 
         var request = mock.requests().getFirst();
         assertThat(request.method(), is("GET"));
-        assertThat(request.path(), is("/k8s/v1/regions/nl-ams/clusters/" + clusterId));
+        assertThat(request.path(), is("/k8s/v1/regions/nl-ams/clusters/%s".formatted(clusterId)));
         assertThat(request.authHeader(), is("test-secret-key"));
     }
 

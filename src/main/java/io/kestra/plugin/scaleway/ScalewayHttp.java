@@ -14,12 +14,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
-/**
- * Shared HTTP + auth logic for the Scaleway Kubernetes Kapsule plugin.
- * Extracted as a static helper (rather than living only on {@link AbstractScalewayConnection}) because
- * {@code Trigger} extends {@code AbstractTrigger} and cannot share a Task superclass, yet still needs
- * the exact same request and error-parsing behavior.
- */
+// Static so Trigger, which cannot extend a Task base class, shares the same HTTP and error handling.
 public final class ScalewayHttp {
 
     public static final String DEFAULT_ENDPOINT = "https://api.scaleway.com";
@@ -30,7 +25,7 @@ public final class ScalewayHttp {
     }
 
     public static String k8sRegionalUrl(String rEndpoint, String rRegion) {
-        return rEndpoint.replaceAll("/+$", "") + "/k8s/v1/regions/" + rRegion;
+        return "%s/k8s/v1/regions/%s".formatted(rEndpoint.replaceAll("/+$", ""), rRegion);
     }
 
     public static HttpConfiguration httpConfiguration() {
@@ -42,14 +37,9 @@ public final class ScalewayHttp {
             .build();
     }
 
-    /**
-     * Parses a JSON response body into the given type, failing with a clear message instead of a raw
-     * Jackson exception when the API returns a 2xx with an empty body for an endpoint that always
-     * returns a single resource on success (cluster/pool get, create, resize).
-     */
     public static <T> T readRequired(String body, Class<T> type, String resourceDescription) throws java.io.IOException {
         if (body == null || body.isBlank()) {
-            throw new IllegalStateException("Empty response from Scaleway API while fetching " + resourceDescription);
+            throw new IllegalStateException("Empty response from Scaleway API while fetching %s".formatted(resourceDescription));
         }
         return MAPPER.readValue(body, type);
     }
@@ -93,15 +83,14 @@ public final class ScalewayHttp {
             var apiMessage = json.path("message").asText(null);
             if (apiMessage != null) {
                 var type = json.path("type").asText(null);
-                message = (type != null && !type.isBlank()) ? "[" + type + "] " + apiMessage : apiMessage;
+                message = (type != null && !type.isBlank()) ? "[%s] %s".formatted(type, apiMessage) : apiMessage;
             }
         } catch (Exception ignored) {
             // response body is not JSON, fall back to the raw body
         }
 
         return new IllegalStateException(
-            "Scaleway API returned HTTP " + status + ": " + message
-                + " - check your secretKey, region and resource identifiers"
+            "Scaleway API returned HTTP %d: %s - check your secretKey, region and resource identifiers".formatted(status, message)
         );
     }
 

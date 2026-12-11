@@ -124,9 +124,9 @@ public class CreatePool extends AbstractKapsule implements RunnableTask<Pool> {
 
         logger.info("Creating node pool '{}' on Kapsule cluster {}", rName, rClusterId);
 
-        var url = regionalUrl(runContext, rRegion) + "/clusters/" + rClusterId + "/pools";
+        var url = "%s/clusters/%s/pools".formatted(regionalUrl(runContext, rRegion), rClusterId);
         var response = call(runContext, "POST", url, MAPPER.writeValueAsString(body));
 
-        return readJson(response, Pool.class, "created pool '" + rName + "'");
+        return readJson(response, Pool.class, "created pool '%s'".formatted(rName));
     }
 }

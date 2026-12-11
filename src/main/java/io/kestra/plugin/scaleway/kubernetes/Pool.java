@@ -7,9 +7,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 
-/**
- * Shared shape for the Scaleway Kapsule node pool resource, returned by CreatePool and ResizePool.
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Builder
 @Jacksonized
