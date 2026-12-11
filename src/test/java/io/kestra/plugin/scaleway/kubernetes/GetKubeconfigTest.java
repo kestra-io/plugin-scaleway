@@ -4,7 +4,6 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,13 +33,11 @@ class GetKubeconfigTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     private void respondWithEncodedKubeconfig() {
@@ -54,6 +51,7 @@ class GetKubeconfigTest {
 
         var task = GetKubeconfig.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
             .clusterId(Property.ofValue("c1"))
             .build();
@@ -80,6 +78,7 @@ class GetKubeconfigTest {
 
         var task = GetKubeconfig.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .fetchType(Property.ofValue(FetchType.NONE))
             .build();
@@ -94,6 +93,7 @@ class GetKubeconfigTest {
     void throwsOnUnsupportedFetchType() {
         var task = GetKubeconfig.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .fetchType(Property.ofValue(FetchType.FETCH))
             .build();
@@ -109,6 +109,7 @@ class GetKubeconfigTest {
 
         var task = GetKubeconfig.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .build();
 

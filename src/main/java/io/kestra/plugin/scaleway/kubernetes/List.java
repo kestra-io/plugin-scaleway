@@ -72,7 +72,7 @@ public class List extends AbstractKapsule implements RunnableTask<List.Output> {
 
         logger.info("Listing Kapsule clusters in region {}", rRegion);
 
-        var url = regionalUrl(rRegion) + "/clusters";
+        var url = regionalUrl(runContext, rRegion) + "/clusters";
         var response = call(runContext, "GET", url);
         var page = response == null || response.isBlank() ? new ClusterListResponse() : MAPPER.readValue(response, ClusterListResponse.class);
         var clusters = page.getClusters();

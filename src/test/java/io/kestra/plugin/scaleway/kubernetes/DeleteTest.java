@@ -3,7 +3,6 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,13 +28,11 @@ class DeleteTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     @Test
@@ -44,6 +41,7 @@ class DeleteTest {
 
         var task = Delete.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("pl-waw"))
             .clusterId(Property.ofValue("c1"))
             .withAdditionalResources(Property.ofValue(true))
@@ -51,7 +49,7 @@ class DeleteTest {
 
         var output = task.run(runContextFactory.of(Map.of()));
 
-        assertThat(output, is(notNullValue()));
+        assertThat(output, is(nullValue()));
 
         var request = mock.requests().getFirst();
         assertThat(request.method(), is("DELETE"));
@@ -64,6 +62,7 @@ class DeleteTest {
 
         var task = Delete.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .build();
 
@@ -79,6 +78,7 @@ class DeleteTest {
 
         var task = Delete.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .build();
 

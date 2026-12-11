@@ -3,7 +3,6 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,13 +30,11 @@ class CreateTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     @Test
@@ -49,6 +46,7 @@ class CreateTest {
 
         var task = Create.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
             .name(Property.ofValue("prod-cluster"))
             .kubernetesVersion(Property.ofValue("1.30.5"))
@@ -74,6 +72,7 @@ class CreateTest {
     void throwsWhenPoolsAreEmpty() {
         var task = Create.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .name(Property.ofValue("prod-cluster"))
             .kubernetesVersion(Property.ofValue("1.30.5"))
             .pools(Property.ofValue(List.of()))
@@ -91,6 +90,7 @@ class CreateTest {
 
         var task = Create.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .name(Property.ofValue("prod-cluster"))
             .kubernetesVersion(Property.ofValue("not-a-version"))
             .pools(Property.ofValue(List.of(Map.of("name", "default", "node_type", "DEV1-M", "size", 3))))

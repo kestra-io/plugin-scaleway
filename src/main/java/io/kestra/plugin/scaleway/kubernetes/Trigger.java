@@ -91,6 +91,14 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection")
     protected Property<String> region = Property.ofValue("fr-par");
 
+    @Schema(
+        title = "API endpoint",
+        description = "Base URL of the Scaleway API. Defaults to https://api.scaleway.com. Override only to target a proxy or a mock."
+    )
+    @Builder.Default
+    @PluginProperty(group = "connection")
+    protected Property<String> endpoint = Property.ofValue(ScalewayHttp.DEFAULT_ENDPOINT);
+
     @Schema(title = "Cluster ID", description = "UUID of the Kapsule cluster to watch.")
     @NotNull
     @PluginProperty(group = "main")
@@ -128,7 +136,8 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
             .filter(statuses -> !statuses.isEmpty())
             .orElse(List.of("ready"));
 
-        var url = ScalewayHttp.apiBaseUrl + "/k8s/v1/regions/" + rRegion + "/clusters/" + rClusterId;
+        var rEndpoint = runContext.render(this.endpoint).as(String.class).orElse(ScalewayHttp.DEFAULT_ENDPOINT);
+        var url = ScalewayHttp.k8sRegionalUrl(rEndpoint, rRegion) + "/clusters/" + rClusterId;
         var body = ScalewayHttp.call(runContext, rSecretKey, "GET", url);
         var cluster = ScalewayHttp.readRequired(body, Cluster.class, "cluster '" + rClusterId + "'");
         var status = cluster.getStatus();

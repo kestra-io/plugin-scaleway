@@ -84,7 +84,7 @@ public class GetKubeconfig extends AbstractKapsule implements RunnableTask<GetKu
 
         logger.info("Fetching kubeconfig for Kapsule cluster {} in region {}", rClusterId, rRegion);
 
-        var url = regionalUrl(rRegion) + "/clusters/" + rClusterId + "/kubeconfig";
+        var url = regionalUrl(runContext, rRegion) + "/clusters/" + rClusterId + "/kubeconfig";
         var response = call(runContext, "GET", url);
         var kubeconfig = readJson(response, KubeconfigResponse.class, "kubeconfig for cluster '" + rClusterId + "'");
 

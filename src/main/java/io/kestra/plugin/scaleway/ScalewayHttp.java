@@ -22,15 +22,15 @@ import java.time.Duration;
  */
 public final class ScalewayHttp {
 
-    /**
-     * Mutable only for unit tests, to redirect requests to a local mock server instead of the real Scaleway API.
-     * Not a plugin property: it never appears in the task/trigger schema.
-     */
-    public static volatile String apiBaseUrl = "https://api.scaleway.com";
+    public static final String DEFAULT_ENDPOINT = "https://api.scaleway.com";
 
     public static final ObjectMapper MAPPER = JacksonMapper.ofJson();
 
     private ScalewayHttp() {
+    }
+
+    public static String k8sRegionalUrl(String rEndpoint, String rRegion) {
+        return rEndpoint.replaceAll("/+$", "") + "/k8s/v1/regions/" + rRegion;
     }
 
     public static HttpConfiguration httpConfiguration() {

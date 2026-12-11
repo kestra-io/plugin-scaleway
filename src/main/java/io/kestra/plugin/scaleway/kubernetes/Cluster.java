@@ -1,7 +1,7 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -41,7 +41,7 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     private final String region;
 
     @Schema(title = "Project ID", description = "Scaleway project ID owning the cluster.")
-    @JsonProperty("project_id")
+    @JsonAlias("project_id")
     private final String projectId;
 
     @Schema(title = "CNI plugin", description = "Container Network Interface plugin used for pod networking.")
@@ -51,10 +51,10 @@ public class Cluster implements io.kestra.core.models.tasks.Output {
     private final List<String> tags;
 
     @Schema(title = "Creation timestamp", description = "ISO-8601 timestamp of when the cluster was created.")
-    @JsonProperty("created_at")
+    @JsonAlias("created_at")
     private final String createdAt;
 
     @Schema(title = "Last update timestamp", description = "ISO-8601 timestamp of the last update to the cluster.")
-    @JsonProperty("updated_at")
+    @JsonAlias("updated_at")
     private final String updatedAt;
 }

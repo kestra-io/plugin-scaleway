@@ -5,7 +5,6 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.PollingTriggerInterface;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.TestsUtils;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,14 +44,12 @@ class TriggerTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
         clusterId = UUID.randomUUID().toString();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     private Trigger buildTrigger() {
@@ -64,6 +61,7 @@ class TriggerTest {
             .id("kapsule-status")
             .type(Trigger.class.getName())
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
             .clusterId(Property.ofValue(clusterId))
             .targetStatuses(Property.ofValue(targetStatuses))

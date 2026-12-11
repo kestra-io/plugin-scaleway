@@ -3,7 +3,6 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,13 +28,11 @@ class CreatePoolTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     @Test
@@ -46,6 +43,7 @@ class CreatePoolTest {
 
         var task = CreatePool.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
             .clusterId(Property.ofValue("c1"))
             .name(Property.ofValue("workers"))
@@ -76,6 +74,7 @@ class CreatePoolTest {
 
         var task = CreatePool.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .name(Property.ofValue("workers"))
             .nodeType(Property.ofValue("DEV1-M"))
@@ -96,6 +95,7 @@ class CreatePoolTest {
 
         var task = CreatePool.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("c1"))
             .name(Property.ofValue("workers"))
             .nodeType(Property.ofValue("NOT-A-TYPE"))

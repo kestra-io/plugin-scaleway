@@ -71,9 +71,9 @@ public class Delete extends AbstractKapsule implements RunnableTask<VoidOutput> 
 
         logger.info("Deleting Kapsule cluster {} in region {} (withAdditionalResources={})", rClusterId, rRegion, rWithAdditionalResources);
 
-        var url = regionalUrl(rRegion) + "/clusters/" + rClusterId + "?with_additional_resources=" + rWithAdditionalResources;
+        var url = regionalUrl(runContext, rRegion) + "/clusters/" + rClusterId + "?with_additional_resources=" + rWithAdditionalResources;
         call(runContext, "DELETE", url);
 
-        return new VoidOutput();
+        return null;
     }
 }

@@ -5,7 +5,6 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.serializers.FileSerde;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,13 +35,11 @@ class ListTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     @Test
@@ -51,6 +48,7 @@ class ListTest {
 
         var task = List.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("fr-par"))
             .build();
 
@@ -73,6 +71,7 @@ class ListTest {
 
         var task = List.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.FETCH_ONE))
             .build();
 
@@ -89,6 +88,7 @@ class ListTest {
 
         var task = List.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.STORE))
             .build();
 
@@ -110,6 +110,7 @@ class ListTest {
 
         var task = List.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .fetchType(Property.ofValue(FetchType.NONE))
             .build();
 
@@ -127,6 +128,7 @@ class ListTest {
 
         var task = List.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .build();
 
         var output = task.run(runContextFactory.of(Map.of()));

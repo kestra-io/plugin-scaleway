@@ -3,7 +3,6 @@ package io.kestra.plugin.scaleway.kubernetes;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.plugin.scaleway.ScalewayHttp;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,24 +29,23 @@ class GetTest {
     @BeforeEach
     void setUp() throws Exception {
         mock = new MockScalewayServer();
-        ScalewayHttp.apiBaseUrl = mock.baseUrl();
     }
 
     @AfterEach
     void tearDown() {
         mock.close();
-        ScalewayHttp.apiBaseUrl = "https://api.scaleway.com";
     }
 
     @Test
     void getsCluster() throws Exception {
         var clusterId = UUID.randomUUID().toString();
         mock.respondWith(200, """
-            {"id":"%s","name":"prod-cluster","status":"ready","version":"1.30.5"}
+            {"id":"%s","name":"prod-cluster","status":"ready","version":"1.30.5","project_id":"proj-1","created_at":"2026-01-01T00:00:00Z"}
             """.formatted(clusterId));
 
         var task = Get.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .region(Property.ofValue("nl-ams"))
             .clusterId(Property.ofValue(clusterId))
             .build();
@@ -56,6 +54,7 @@ class GetTest {
 
         assertThat(cluster.getId(), is(clusterId));
         assertThat(cluster.getStatus(), is("ready"));
+        assertThat(cluster.toMap(), allOf(hasEntry("projectId", "proj-1"), hasEntry("createdAt", "2026-01-01T00:00:00Z"), not(hasKey("project_id"))));
 
         var request = mock.requests().getFirst();
         assertThat(request.method(), is("GET"));
@@ -69,6 +68,7 @@ class GetTest {
 
         var task = Get.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("unknown-cluster"))
             .build();
 
@@ -83,6 +83,7 @@ class GetTest {
 
         var task = Get.builder()
             .secretKey(Property.ofValue("test-secret-key"))
+            .endpoint(Property.ofValue(mock.baseUrl()))
             .clusterId(Property.ofValue("some-cluster"))
             .build();
 

@@ -45,6 +45,14 @@ public abstract class AbstractScalewayConnection extends Task {
     protected Property<String> region = Property.ofValue("fr-par");
 
     @Schema(
+        title = "API endpoint",
+        description = "Base URL of the Scaleway API. Defaults to https://api.scaleway.com. Override only to target a proxy or a mock."
+    )
+    @Builder.Default
+    @PluginProperty(group = "connection")
+    protected Property<String> endpoint = Property.ofValue(ScalewayHttp.DEFAULT_ENDPOINT);
+
+    @Schema(
         title = "Project ID",
         description = "Scaleway project ID owning the resources. Required when the API key is not scoped to a single project."
     )
@@ -60,6 +68,10 @@ public abstract class AbstractScalewayConnection extends Task {
 
     protected String rRegion(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(region).as(String.class).orElse("fr-par");
+    }
+
+    protected String rEndpoint(RunContext runContext) throws IllegalVariableEvaluationException {
+        return runContext.render(endpoint).as(String.class).orElse(ScalewayHttp.DEFAULT_ENDPOINT);
     }
 
     protected String rProjectId(RunContext runContext) throws IllegalVariableEvaluationException {

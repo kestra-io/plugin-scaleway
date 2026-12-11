@@ -1,5 +1,7 @@
 package io.kestra.plugin.scaleway.kubernetes;
 
+import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.scaleway.AbstractScalewayConnection;
 import io.kestra.plugin.scaleway.ScalewayHttp;
 import lombok.EqualsAndHashCode;
@@ -15,8 +17,8 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 public abstract class AbstractKapsule extends AbstractScalewayConnection {
 
-    protected String regionalUrl(String rRegion) {
-        return ScalewayHttp.apiBaseUrl + "/k8s/v1/regions/" + rRegion;
+    protected String regionalUrl(RunContext runContext, String rRegion) throws IllegalVariableEvaluationException {
+        return ScalewayHttp.k8sRegionalUrl(rEndpoint(runContext), rRegion);
     }
 
     protected <T> T readJson(String body, Class<T> type, String resourceDescription) throws java.io.IOException {
